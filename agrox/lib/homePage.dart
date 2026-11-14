@@ -94,30 +94,56 @@ class _HomepageState extends State<Homepage> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        Row(
           children: [
-            Text(
-              "Hello, ${widget.username}",
-              style: GoogleFonts.josefinSans(
-                fontSize: 25,
-                fontWeight: FontWeight.w700,
-                color: kTextPrimary,
-                letterSpacing: -0.5,
+            Container(
+              width: 44,
+              height: 44,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: kSmartSurfaceSolid,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: kSmartBorderSubtle, width: 1.2),
+                boxShadow: [
+                  BoxShadow(
+                    color: kPrimary.withValues(alpha: 0.12),
+                    offset: const Offset(0, 3),
+                    blurRadius: 6,
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(11),
+                child: Image.asset("assets/icons/Pomo_icon.png", fit: BoxFit.cover),
               ),
             ),
-            const SizedBox(height: 3),
-            Row(
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.location_on_rounded, size: 15, color: kPrimary),
-                const SizedBox(width: 4),
                 Text(
-                  "Pomegranate Orchard • Sangamner",
+                  "Hello, ${widget.username}",
                   style: GoogleFonts.josefinSans(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: kTextSecondary,
+                    fontSize: 25,
+                    fontWeight: FontWeight.w700,
+                    color: kTextPrimary,
+                    letterSpacing: -0.5,
                   ),
+                ),
+                const SizedBox(height: 3),
+                Row(
+                  children: [
+                    const Icon(Icons.location_on_rounded, size: 15, color: kPrimary),
+                    const SizedBox(width: 4),
+                    Text(
+                      "Pomegranate Orchard • Sangamner",
+                      style: GoogleFonts.josefinSans(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: kTextSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -240,13 +266,25 @@ class _HomepageState extends State<Homepage> {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(9),
+                width: 38,
+                height: 38,
+                padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
-                  color: kScanActionSoft,
+                  color: kSmartSurfaceSolid,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: kScanAction.withValues(alpha: 0.35), width: 1.2),
+                  boxShadow: [
+                    BoxShadow(
+                      color: kScanAction.withValues(alpha: 0.15),
+                      offset: const Offset(0, 3),
+                      blurRadius: 6,
+                    ),
+                  ],
                 ),
-                child: const Icon(Icons.document_scanner_rounded, color: kScanAction, size: 20),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(9),
+                  child: Image.asset("assets/icons/Pomo_icon.png", fit: BoxFit.cover),
+                ),
               ),
               const SizedBox(width: 12),
               Text(
