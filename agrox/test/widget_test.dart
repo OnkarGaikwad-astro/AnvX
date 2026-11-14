@@ -29,5 +29,6 @@ void main() {
     await tester.pumpWidget(const MainApp());
     expect(find.text('Agro'), findsOneWidget);
     expect(find.text('X'), findsOneWidget);
+    expect(find.byType(Image), findsWidgets);
   });
 }

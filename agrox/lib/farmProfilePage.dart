@@ -62,13 +62,43 @@ class FarmProfilePage extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              username,
-                              style: GoogleFonts.josefinSans(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w700,
-                                color: kTextPrimary,
-                              ),
+                            Row(
+                              children: [
+                                Text(
+                                  username,
+                                  style: GoogleFonts.josefinSans(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w700,
+                                    color: kTextPrimary,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: kSmartPrimary.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(3),
+                                        child: Image.asset("assets/icons/Pomo_icon.png", width: 12, height: 12),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        "Verified",
+                                        style: GoogleFonts.josefinSans(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: kSmartPrimary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -214,6 +244,40 @@ class FarmProfilePage extends StatelessWidget {
                         ),
                         title: Text("Agronomist Helpline", style: GoogleFonts.josefinSans(fontSize: 14, color: kTextPrimary, fontWeight: FontWeight.w700)),
                         trailing: Text("1800-AGRO-X", style: GoogleFonts.josefinSans(fontSize: 12, color: const Color(0xFFB45309), fontWeight: FontWeight.w700)),
+                      ),
+                      Divider(color: kDivider, height: 1),
+                      ListTile(
+                        leading: Container(
+                          width: 38,
+                          height: 38,
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            color: kSmartSurfaceSolid,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: kSmartBorderSubtle, width: 1.2),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.asset("assets/icons/Pomo_icon.png", fit: BoxFit.cover),
+                          ),
+                        ),
+                        title: Row(
+                          children: [
+                            Text("Agro", style: GoogleFonts.moiraiOne(fontSize: 14, color: kTextPrimary)),
+                            Text("X", style: GoogleFonts.moiraiOne(fontSize: 15, color: kSmartPrimary)),
+                            const SizedBox(width: 8),
+                            Text("System v1.2", style: GoogleFonts.josefinSans(fontSize: 13, color: kTextPrimary, fontWeight: FontWeight.w700)),
+                          ],
+                        ),
+                        subtitle: Text("All AI Crop Models Online", style: GoogleFonts.josefinSans(fontSize: 11, color: kSmartSuccess, fontWeight: FontWeight.w600)),
+                        trailing: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: kSmartPrimary.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text("Active", style: GoogleFonts.josefinSans(fontSize: 11, fontWeight: FontWeight.w700, color: kSmartPrimary)),
+                        ),
                       ),
                     ],
                   ),

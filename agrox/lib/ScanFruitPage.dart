@@ -233,10 +233,55 @@ class _ScanfruitpageState extends State<Scanfruitpage>
                             ),
                           ],
                         ),
-                        child: Icon(
-                          Icons.eco_rounded,
-                          size: 52,
-                          color: Colors.white,
+                        child: Center(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(16),
+                            child: Image.asset(
+                              "assets/icons/Pomo_icon.png",
+                              width: 60,
+                              height: 60,
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      // AgroX Lens Badge
+                      Positioned(
+                        top: 16,
+                        left: 16,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.88),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: kSmartBorderSubtle, width: 1.2),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.06),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(6),
+                                child: Image.asset("assets/icons/Pomo_icon.png", width: 18, height: 18, fit: BoxFit.cover),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                "AgroX Lens",
+                                style: GoogleFonts.josefinSans(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: kPrimaryVariant,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
 

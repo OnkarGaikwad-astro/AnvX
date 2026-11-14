@@ -78,26 +78,52 @@ class _MarketPageState extends State<MarketPage> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    Row(
                       children: [
-                        Text(
-                          "Mandi Prices",
-                          style: GoogleFonts.josefinSans(
-                            fontSize: 25,
-                            fontWeight: FontWeight.w700,
-                            color: kTextPrimary,
-                            letterSpacing: -0.5,
+                        Container(
+                          width: 44,
+                          height: 44,
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            color: kSmartSurfaceSolid,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: kSmartBorderSubtle, width: 1.2),
+                            boxShadow: [
+                              BoxShadow(
+                                color: kPrimary.withValues(alpha: 0.12),
+                                offset: const Offset(0, 3),
+                                blurRadius: 6,
+                              ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(11),
+                            child: Image.asset("assets/icons/Pomo_icon.png", fit: BoxFit.cover),
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          "Live rates across APMCs",
-                          style: GoogleFonts.josefinSans(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: kTextSecondary,
-                          ),
+                        const SizedBox(width: 12),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "Mandi Prices",
+                              style: GoogleFonts.josefinSans(
+                                fontSize: 25,
+                                fontWeight: FontWeight.w700,
+                                color: kTextPrimary,
+                                letterSpacing: -0.5,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              "Live rates across APMCs",
+                              style: GoogleFonts.josefinSans(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: kTextSecondary,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),

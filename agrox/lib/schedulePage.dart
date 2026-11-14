@@ -257,23 +257,54 @@ class _SchedulePageState extends State<SchedulePage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Header
-                Text(
-                  "Farm Schedule",
-                  style: GoogleFonts.josefinSans(
-                    fontSize: 25,
-                    fontWeight: FontWeight.w700,
-                    color: kTextPrimary,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  "Pomegranate Orchard • Bhagwa Block",
-                  style: GoogleFonts.josefinSans(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: kTextSecondary,
-                  ),
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: kSmartSurfaceSolid,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: kSmartBorderSubtle, width: 1.2),
+                        boxShadow: [
+                          BoxShadow(
+                            color: kPrimary.withValues(alpha: 0.12),
+                            offset: const Offset(0, 3),
+                            blurRadius: 6,
+                          ),
+                        ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(11),
+                        child: Image.asset("assets/icons/Pomo_icon.png", fit: BoxFit.cover),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "Farm Schedule",
+                          style: GoogleFonts.josefinSans(
+                            fontSize: 25,
+                            fontWeight: FontWeight.w700,
+                            color: kTextPrimary,
+                            letterSpacing: -0.5,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          "Pomegranate Orchard • Bhagwa Block",
+                          style: GoogleFonts.josefinSans(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: kTextSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
 
                 const SizedBox(height: 16),
