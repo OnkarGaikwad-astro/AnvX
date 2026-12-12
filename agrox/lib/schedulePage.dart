@@ -1,4 +1,5 @@
-import 'package:agrox/tools/colorTheme.dart';
+import 'package:anvx/services/app_state.dart';
+import 'package:anvx/tools/colorTheme.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -10,113 +11,66 @@ class SchedulePage extends StatefulWidget {
 }
 
 class _SchedulePageState extends State<SchedulePage> {
-  int _selectedDayIndex = 0;
-  final List<String> _days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-  late Map<String, List<Map<String, dynamic>>> _schedules;
+  final AppState _state = AppState.instance;
+  DateTime _selectedDate = DateTime.now();
 
   @override
   void initState() {
     super.initState();
-    _schedules = {
-      "Mon": [
-        {
-          "time": "07:30 AM",
-          "title": "Weedicide Spray",
-          "desc": "Bhagwa Sector 1 • Inter-row weeds",
-          "done": true,
-        },
-        {
-          "time": "01:00 PM",
-          "title": "Fungicide Spray",
-          "desc": "Bordeaux mixture 0.5%",
-          "done": false,
-        },
-        {
-          "time": "04:30 PM",
-          "title": "Watering Plants",
-          "desc": "Drip line 4 • 60 mins",
-          "done": false,
-        },
-        {
-          "time": "07:30 PM",
-          "title": "NPK 19:19:19 Fertilizer",
-          "desc": "Fertigation tank 2 mix",
-          "done": false,
-        },
-      ],
-      "Tue": [
-        {
-          "time": "06:30 AM",
-          "title": "Weedicide Spray",
-          "desc": "Peripheral bunds",
-          "done": false,
-        },
-        {
-          "time": "12:00 PM",
-          "title": "Fungicide Spray",
-          "desc": "Difenoconazole 25% EC",
-          "done": false,
-        },
-        {
-          "time": "03:30 PM",
-          "title": "Watering Plants",
-          "desc": "Sector 4 young block",
-          "done": false,
-        },
-      ],
-      "Wed": [
-        {
-          "time": "07:00 AM",
-          "title": "Fruit Bagging",
-          "desc": "Bag mature fruits",
-          "done": false,
-        },
-        {
-          "time": "05:00 PM",
-          "title": "Evening Drip",
-          "desc": "Moisture balancing",
-          "done": false,
-        },
-      ],
-      "Thu": [
-        {
-          "time": "08:00 AM",
-          "title": "Neem Oil Spray",
-          "desc": "1500 PPM organic bio-spray",
-          "done": false,
-        },
-      ],
-      "Fri": [
-        {
-          "time": "07:00 AM",
-          "title": "Canopy Pruning",
-          "desc": "Thin water sprouts",
-          "done": false,
-        },
-      ],
-      "Sat": [
-        {
-          "time": "09:00 AM",
-          "title": "Sensor Calibration",
-          "desc": "Check soil moisture probes",
-          "done": false,
-        },
-      ],
-      "Sun": [
-        {
-          "time": "08:00 AM",
-          "title": "Weekly Health Walk",
-          "desc": "Pomegranate orchard inspection",
-          "done": false,
-        },
-      ],
-    };
+    _state.addListener(_onStateChanged);
+  }
+
+  @override
+  void dispose() {
+    _state.removeListener(_onStateChanged);
+    super.dispose();
+  }
+
+  void _onStateChanged() {
+    if (mounted) setState(() {});
+  }
+
+  String _formatDateLabel(DateTime d) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    final todayKey = AppState.dateKey(DateTime.now());
+    final key = AppState.dateKey(d);
+    if (key == todayKey) return "Today • ${d.day} ${months[d.month - 1]}";
+    return "${AppState.weekDays[d.weekday - 1]}, ${d.day} ${months[d.month - 1]} ${d.year}";
+  }
+
+  Future<void> _pickCalendarDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: DateTime(2024),
+      lastDate: DateTime(2032),
+      builder: (ctx, child) {
+        return Theme(
+          data: Theme.of(ctx).copyWith(
+            colorScheme: ColorScheme.light(
+              primary: kSmartPrimary,
+              onPrimary: Colors.white,
+              surface: kSmartSurface,
+              onSurface: kTextPrimary,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedDate = picked);
+    }
   }
 
   void _showAddSheet() {
     final titleController = TextEditingController();
-    final timeController = TextEditingController(text: "08:00 AM");
+    final descController = TextEditingController();
+    DateTime taskDate = _selectedDate;
+    TimeOfDay taskTime = const TimeOfDay(hour: 8, minute: 0);
 
     showModalBottomSheet(
       context: context,
@@ -125,85 +79,162 @@ class _SchedulePageState extends State<SchedulePage> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (context) {
-        return Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 22,
-            bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                "Add Farm Task",
-                style: GoogleFonts.josefinSans(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: kTextPrimary,
-                ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                left: 20,
+                right: 20,
+                top: 22,
+                bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
               ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: titleController,
-                style: GoogleFonts.josefinSans(color: kTextPrimary),
-                decoration: InputDecoration(
-                  hintText: "Task Name (e.g. Zinc Spray)",
-                  hintStyle: GoogleFonts.josefinSans(color: kTextHint),
-                  filled: true,
-                  fillColor: kSurfaceSunken,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: timeController,
-                style: GoogleFonts.josefinSans(color: kTextPrimary),
-                decoration: InputDecoration(
-                  hintText: "Time (e.g. 08:30 AM)",
-                  hintStyle: GoogleFonts.josefinSans(color: kTextHint),
-                  filled: true,
-                  fillColor: kSurfaceSunken,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              SizedBox(
-                width: double.infinity,
-                child: SkeuoButton(
-                  onPressed: () {
-                    if (titleController.text.trim().isNotEmpty) {
-                      final currentDay = _days[_selectedDayIndex];
-                      setState(() {
-                        _schedules[currentDay]?.add({
-                          "time": timeController.text.trim(),
-                          "title": titleController.text.trim(),
-                          "desc": "Farmer added task",
-                          "done": false,
-                        });
-                      });
-                      Navigator.pop(context);
-                    }
-                  },
-                  color: kPrimary,
-                  child: Center(
-                    child: Text(
-                      "Save Task",
-                      style: GoogleFonts.josefinSans(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    "Schedule Farm Task",
+                    style: GoogleFonts.josefinSans(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: kTextPrimary,
                     ),
                   ),
-                ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: titleController,
+                    style: GoogleFonts.josefinSans(color: kTextPrimary, fontWeight: FontWeight.w500),
+                    decoration: InputDecoration(
+                      hintText: "Task Name (e.g. Zinc Spray)",
+                      hintStyle: GoogleFonts.josefinSans(color: kTextHint),
+                      filled: true,
+                      fillColor: kSmartSurface2,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(color: kSmartBorderSubtle),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: descController,
+                    style: GoogleFonts.josefinSans(color: kTextPrimary, fontWeight: FontWeight.w500),
+                    decoration: InputDecoration(
+                      hintText: "Notes / Block (optional)",
+                      hintStyle: GoogleFonts.josefinSans(color: kTextHint),
+                      filled: true,
+                      fillColor: kSmartSurface2,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(color: kSmartBorderSubtle),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SkeuoCard(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                          borderRadius: 12,
+                          color: kSmartSurface2,
+                          onTap: () async {
+                            final d = await showDatePicker(
+                              context: ctx,
+                              initialDate: taskDate,
+                              firstDate: DateTime(2024),
+                              lastDate: DateTime(2032),
+                            );
+                            if (d != null) setModalState(() => taskDate = d);
+                          },
+                          child: Row(
+                            children: [
+                              Icon(Icons.calendar_today_rounded, size: 16, color: kPrimary),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  "${taskDate.day}/${taskDate.month}/${taskDate.year}",
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.josefinSans(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: kTextPrimary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: SkeuoCard(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                          borderRadius: 12,
+                          color: kSmartSurface2,
+                          onTap: () async {
+                            final t = await showTimePicker(
+                              context: ctx,
+                              initialTime: taskTime,
+                            );
+                            if (t != null) setModalState(() => taskTime = t);
+                          },
+                          child: Row(
+                            children: [
+                              Icon(Icons.access_time_rounded, size: 16, color: kPrimary),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  taskTime.format(ctx),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.josefinSans(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: kTextPrimary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    width: double.infinity,
+                    child: SkeuoButton(
+                      onPressed: () async {
+                        if (titleController.text.trim().isNotEmpty) {
+                          final key = AppState.dateKey(taskDate);
+                          await _state.addTask(
+                            key,
+                            titleController.text,
+                            taskTime.format(ctx),
+                            descController.text.trim().isNotEmpty
+                                ? descController.text
+                                : "${_state.cropVariety} • ${_state.locationName}",
+                          );
+                          if (mounted) setState(() => _selectedDate = taskDate);
+                          if (ctx.mounted) Navigator.pop(ctx);
+                        }
+                      },
+                      color: kPrimary,
+                      child: Center(
+                        child: Text(
+                          "Save Task",
+                          style: GoogleFonts.josefinSans(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+          },
         );
       },
     );
@@ -211,233 +242,136 @@ class _SchedulePageState extends State<SchedulePage> {
 
   @override
   Widget build(BuildContext context) {
-    final activeDay = _days[_selectedDayIndex];
-    final dayTasks = _schedules[activeDay] ?? [];
+    final activeKey = AppState.dateKey(_selectedDate);
+    final activeLabel = _formatDateLabel(_selectedDate);
+    final dayTasks = _state.schedules[activeKey] ?? [];
     final completedCount = dayTasks.where((t) => t['done'] == true).length;
     final totalCount = dayTasks.length;
     final progress = totalCount > 0 ? (completedCount / totalCount) : 0.0;
 
     return Scaffold(
       backgroundColor: kBackground,
-      floatingActionButton: Padding(
-        padding: const EdgeInsets.only(bottom: 74),
-        child: Container(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: kPrimary.withValues(alpha: 0.35),
-                offset: const Offset(0, 4),
-                blurRadius: 10,
-              ),
-              const BoxShadow(
-                color: Colors.white,
-                offset: Offset(-2, -2),
-                blurRadius: 4,
-              ),
-            ],
-          ),
-          child: FloatingActionButton(
-            onPressed: _showAddSheet,
-            backgroundColor: kPrimary,
-            foregroundColor: Colors.white,
-            elevation: 0,
-            mini: true,
-            child: const Icon(Icons.add_rounded, size: 24),
-          ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _showAddSheet,
+        backgroundColor: kPrimary,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
         ),
+        child: const Icon(Icons.add_rounded, size: 26),
       ),
       body: GlassBackdrop(
         child: SafeArea(
           bottom: false,
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-            child: Column(
+          child: RefreshIndicator(
+            color: kSmartPrimary,
+            backgroundColor: kSmartSurface,
+            onRefresh: () => _state.refreshAll(),
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Header
                 Row(
                   children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        color: kSmartSurfaceSolid,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: kSmartBorderSubtle, width: 1.2),
-                        boxShadow: [
-                          BoxShadow(
-                            color: kPrimary.withValues(alpha: 0.12),
-                            offset: const Offset(0, 3),
-                            blurRadius: 6,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            "Farm Schedule",
+                            style: GoogleFonts.josefinSans(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w600,
+                              color: kTextPrimary,
+                              letterSpacing: -0.3,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            activeLabel,
+                            style: GoogleFonts.josefinSans(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w400,
+                              color: kTextSecondary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(11),
-                        child: Image.asset("assets/icons/Pomo_icon.png", fit: BoxFit.cover),
-                      ),
                     ),
-                    const SizedBox(width: 12),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          "Farm Schedule",
-                          style: GoogleFonts.josefinSans(
-                            fontSize: 25,
-                            fontWeight: FontWeight.w700,
-                            color: kTextPrimary,
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          "Pomegranate Orchard • Bhagwa Block",
-                          style: GoogleFonts.josefinSans(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: kTextSecondary,
-                          ),
-                        ),
-                      ],
+                    const SizedBox(width: 8),
+                    SkeuoCard(
+                      padding: const EdgeInsets.all(9),
+                      borderRadius: 12,
+                      onTap: _pickCalendarDate,
+                      child: Icon(Icons.calendar_month_rounded, color: kPrimary, size: 20),
                     ),
                   ],
                 ),
 
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
 
-                // Days Row (Tactile Calendar Tiles)
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  child: Row(
-                    children: List.generate(_days.length, (index) {
-                      final day = _days[index];
-                      final isSelected = _selectedDayIndex == index;
-                      return GestureDetector(
-                        onTap: () => setState(() => _selectedDayIndex = index),
-                        child: Container(
-                          margin: const EdgeInsets.only(right: 10),
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-                          decoration: BoxDecoration(
-                            color: isSelected ? kSmartPrimary : kSurface,
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(
-                              color: isSelected ? kSmartPrimary : kSmartBorderSubtle,
-                              width: 1.2,
-                            ),
-                            boxShadow: isSelected
-                                ? [
-                                    BoxShadow(
-                                      color: kSmartPrimary.withValues(alpha: 0.35),
-                                      offset: const Offset(0, 3),
-                                      blurRadius: 6,
-                                    ),
-                                    const BoxShadow(
-                                      color: Colors.white,
-                                      offset: Offset(-2, -2),
-                                      blurRadius: 4,
-                                    ),
-                                  ]
-                                : [
-                                    BoxShadow(
-                                      color: Colors.white.withValues(alpha: 0.95),
-                                      offset: const Offset(-2, -2),
-                                      blurRadius: 4,
-                                    ),
-                                    BoxShadow(
-                                      color: Colors.black.withValues(alpha: 0.05),
-                                      offset: const Offset(2, 3),
-                                      blurRadius: 6,
-                                    ),
-                                  ],
-                          ),
-                          child: Column(
-                            children: [
-                              Text(
-                                day,
-                                style: GoogleFonts.josefinSans(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: isSelected ? Colors.white : kTextSecondary,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                "${index + 16}",
-                                style: GoogleFonts.josefinSans(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  color: isSelected ? Colors.white : kTextPrimary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }),
-                  ),
-                ),
+                // Interactive Month Calendar with Date Task Indicators
+                _buildMonthCalendarCard(activeKey),
 
                 const SizedBox(height: 16),
 
-                // Progress Card with Sunken Track
+                // Progress Card
                 SkeuoCard(
-                  padding: const EdgeInsets.all(18),
-                  borderRadius: 20,
+                  padding: const EdgeInsets.all(14),
+                  borderRadius: 16,
                   child: Column(
                     children: [
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            "$activeDay Progress",
-                            style: GoogleFonts.josefinSans(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: kTextPrimary,
+                          Expanded(
+                            child: Text(
+                              "Day Progress",
+                              style: GoogleFonts.josefinSans(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: kTextPrimary,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
+                          const SizedBox(width: 8),
                           Text(
-                            "$completedCount of $totalCount Done",
+                            "$completedCount of $totalCount done",
                             style: GoogleFonts.josefinSans(
-                              fontSize: 13,
+                              fontSize: 12,
                               color: kPrimary,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
-                      // Sunken recessed groove for progress
+                      const SizedBox(height: 10),
                       Container(
-                        height: 8,
+                        height: 6,
                         decoration: BoxDecoration(
-                          color: kSurfaceSunken,
+                          color: kSmartSurface2,
                           borderRadius: BorderRadius.circular(4),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.1),
-                              offset: const Offset(1, 1),
-                              blurRadius: 2,
-                            ),
-                            const BoxShadow(
-                              color: Colors.white,
-                              offset: Offset(-1, -1),
-                              blurRadius: 1,
-                            ),
-                          ],
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(4),
                           child: LinearProgressIndicator(
                             value: progress,
                             backgroundColor: Colors.transparent,
-                            valueColor: const AlwaysStoppedAnimation<Color>(kPrimary),
-                            minHeight: 8,
+                            valueColor: AlwaysStoppedAnimation<Color>(kPrimary),
+                            minHeight: 6,
                           ),
                         ),
                       ),
@@ -453,10 +387,10 @@ class _SchedulePageState extends State<SchedulePage> {
                     padding: const EdgeInsets.all(32.0),
                     child: Center(
                       child: Text(
-                        "No tasks scheduled for $activeDay",
+                        "No tasks scheduled for this date",
                         style: GoogleFonts.josefinSans(
                           color: kTextSecondary,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w500,
                           fontSize: 14,
                         ),
                       ),
@@ -472,46 +406,37 @@ class _SchedulePageState extends State<SchedulePage> {
                       final task = dayTasks[index];
                       final isDone = task['done'] as bool;
 
-                      return SkeuoCard(
-                        padding: const EdgeInsets.all(16),
-                        borderRadius: 18,
-                        color: isDone ? const Color(0xFFF0F3ED) : null,
-                        onTap: () {
-                          setState(() => task['done'] = !isDone);
-                        },
-                        child: Row(
+                      return Dismissible(
+                        key: ValueKey("${activeKey}_${index}_${task['title']}"),
+                        direction: DismissDirection.endToStart,
+                        onDismissed: (_) => _state.deleteTask(activeKey, index),
+                        background: Container(
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.only(right: 20),
+                          decoration: BoxDecoration(
+                            color: kSmartDangerSoft,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: const Icon(Icons.delete_outline_rounded, color: kSmartDanger),
+                        ),
+                        child: SkeuoCard(
+                          padding: const EdgeInsets.all(16),
+                          borderRadius: 16,
+                          color: isDone ? kSmartSurface2.withValues(alpha: 0.65) : null,
+                          onTap: () => _state.toggleTask(activeKey, index),
+                          child: Row(
                           children: [
-                            // Tactile Checkbox
+                            // SmartSpend Checkbox
                             Container(
                               width: 24,
                               height: 24,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: isDone ? kSmartPrimary : kSurfaceSunken,
+                                color: isDone ? kSmartPrimary : kSmartSurface2,
                                 border: Border.all(
                                   color: isDone ? kSmartPrimary : kSmartBorderSubtle,
                                   width: 1.5,
                                 ),
-                                boxShadow: isDone
-                                    ? [
-                                        BoxShadow(
-                                          color: kSmartPrimary.withValues(alpha: 0.4),
-                                          offset: const Offset(0, 2),
-                                          blurRadius: 5,
-                                        ),
-                                      ]
-                                    : [
-                                        BoxShadow(
-                                          color: Colors.black.withValues(alpha: 0.08),
-                                          offset: const Offset(1, 1),
-                                          blurRadius: 2,
-                                        ),
-                                        const BoxShadow(
-                                          color: Colors.white,
-                                          offset: Offset(-1, -1),
-                                          blurRadius: 2,
-                                        ),
-                                      ],
                               ),
                               child: isDone
                                   ? const Icon(Icons.check_rounded, size: 15, color: Colors.white)
@@ -524,9 +449,11 @@ class _SchedulePageState extends State<SchedulePage> {
                                 children: [
                                   Text(
                                     task['title'] as String,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: GoogleFonts.josefinSans(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
                                       color: isDone ? kTextHint : kTextPrimary,
                                       decoration: isDone ? TextDecoration.lineThrough : null,
                                     ),
@@ -534,9 +461,11 @@ class _SchedulePageState extends State<SchedulePage> {
                                   const SizedBox(height: 2),
                                   Text(
                                     task['desc'] as String,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: GoogleFonts.josefinSans(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w400,
                                       color: isDone ? kTextHint : kTextSecondary,
                                     ),
                                   ),
@@ -563,14 +492,156 @@ class _SchedulePageState extends State<SchedulePage> {
                             ),
                           ],
                         ),
-                      );
+                      ),
+                    );
                     },
                   ),
                 const SizedBox(height: 100),
               ],
             ),
           ),
+          ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildMonthCalendarCard(String activeKey) {
+    const months = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December',
+    ];
+    final year = _selectedDate.year;
+    final month = _selectedDate.month;
+    final firstDay = DateTime(year, month, 1);
+    final daysInMonth = DateTime(year, month + 1, 0).day;
+    final leadingEmpty = firstDay.weekday - 1; // Mon = 0 .. Sun = 6
+    final todayKey = AppState.dateKey(DateTime.now());
+
+    final cells = <DateTime?>[
+      ...List<DateTime?>.filled(leadingEmpty, null),
+      ...List<DateTime?>.generate(daysInMonth, (i) => DateTime(year, month, i + 1)),
+    ];
+    while (cells.length % 7 != 0) {
+      cells.add(null);
+    }
+
+    return SkeuoCard(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+      borderRadius: 18,
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Text(
+                "${months[month - 1]} $year",
+                style: GoogleFonts.josefinSans(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: kTextPrimary,
+                ),
+              ),
+              const Spacer(),
+              InkWell(
+                onTap: () => setState(() {
+                  _selectedDate = DateTime(year, month - 1, 1);
+                }),
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(Icons.chevron_left_rounded, size: 20, color: kPrimary),
+                ),
+              ),
+              const SizedBox(width: 4),
+              InkWell(
+                onTap: () => setState(() {
+                  _selectedDate = DateTime(year, month + 1, 1);
+                }),
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(Icons.chevron_right_rounded, size: 20, color: kPrimary),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: AppState.weekDays
+                .map(
+                  (d) => Expanded(
+                    child: Center(
+                      child: Text(
+                        d.substring(0, 1),
+                        style: GoogleFonts.josefinSans(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: kTextSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
+          const SizedBox(height: 6),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: cells.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 7,
+              mainAxisSpacing: 4,
+              crossAxisSpacing: 4,
+              childAspectRatio: 1.05,
+            ),
+            itemBuilder: (context, idx) {
+              final d = cells[idx];
+              if (d == null) return const SizedBox.shrink();
+              final key = AppState.dateKey(d);
+              final isSelected = key == activeKey;
+              final isToday = key == todayKey;
+              final hasTasks = (_state.schedules[key] ?? []).isNotEmpty;
+
+              return GestureDetector(
+                onTap: () => setState(() => _selectedDate = d),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: isSelected ? kSmartPrimary : Colors.transparent,
+                    borderRadius: BorderRadius.circular(10),
+                    border: isToday && !isSelected
+                        ? Border.all(color: kSmartPrimary, width: 1.2)
+                        : null,
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        "${d.day}",
+                        style: GoogleFonts.josefinSans(
+                          fontSize: 12.5,
+                          fontWeight: isSelected || isToday ? FontWeight.w700 : FontWeight.w500,
+                          color: isSelected ? Colors.white : kTextPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Container(
+                        width: 4,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: hasTasks
+                              ? (isSelected ? Colors.white : kSmartPrimary)
+                              : Colors.transparent,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
       ),
     );
   }
