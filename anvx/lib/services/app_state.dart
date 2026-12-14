@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:anvx/services/supabase_service.dart';
+import 'package:anvx/tools/app_secrets.dart';
 import 'package:anvx/tools/colorTheme.dart';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
@@ -175,6 +176,107 @@ class MandiPriceRecord {
   }
 }
 
+enum YieldExpenseType { expense, harvest }
+
+class YieldExpenseEntry {
+  final String id;
+  final YieldExpenseType type;
+  final String title;
+  final String category;
+  final double amountInr;
+  final double quantityKg;
+  final String sector;
+  final String paymentMode;
+  final String partyName;
+  final String note;
+  final DateTime date;
+
+  const YieldExpenseEntry({
+    required this.id,
+    required this.type,
+    required this.title,
+    required this.category,
+    required this.amountInr,
+    this.quantityKg = 0.0,
+    this.sector = 'Full Orchard',
+    this.paymentMode = 'Cash',
+    this.partyName = '',
+    this.note = '',
+    required this.date,
+  });
+
+  bool get isExpense => type == YieldExpenseType.expense;
+  bool get isYield => type == YieldExpenseType.harvest;
+  double get ratePerKg => quantityKg > 0 ? amountInr / quantityKg : 0.0;
+
+  Map<String, dynamic> toSupabaseJson(String userId) => {
+        'id': id,
+        'user_id': userId,
+        'type': type.name,
+        'title': title,
+        'category': category,
+        'amount_inr': amountInr,
+        'quantity_kg': quantityKg,
+        'sector': sector,
+        'party_name': partyName,
+        'note': note,
+        'logged_at': date.toUtc().toIso8601String(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      };
+
+  factory YieldExpenseEntry.fromSupabaseJson(Map<String, dynamic> json) {
+    final typeName = (json['type'] ?? 'expense').toString();
+    return YieldExpenseEntry(
+      id: (json['id'] ?? '').toString(),
+      type: (typeName == 'yield' || typeName == 'harvest')
+          ? YieldExpenseType.harvest
+          : YieldExpenseType.expense,
+      title: (json['title'] ?? '').toString(),
+      category: (json['category'] ?? 'Other').toString(),
+      amountInr: (json['amount_inr'] as num?)?.toDouble() ?? 0.0,
+      quantityKg: (json['quantity_kg'] as num?)?.toDouble() ?? 0.0,
+      sector: (json['sector'] ?? 'Full Orchard').toString(),
+      partyName: (json['party_name'] ?? '').toString(),
+      note: (json['note'] ?? '').toString(),
+      date: DateTime.tryParse((json['logged_at'] ?? '').toString())?.toLocal() ??
+          DateTime.now(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'type': type.name,
+        'title': title,
+        'category': category,
+        'amountInr': amountInr,
+        'quantityKg': quantityKg,
+        'sector': sector,
+        'paymentMode': paymentMode,
+        'partyName': partyName,
+        'note': note,
+        'date': date.toIso8601String(),
+      };
+
+  factory YieldExpenseEntry.fromJson(Map<String, dynamic> json) {
+    final typeName = json['type'] as String? ?? 'expense';
+    return YieldExpenseEntry(
+      id: json['id'] as String? ?? '',
+      type: (typeName == 'yield' || typeName == 'harvest')
+          ? YieldExpenseType.harvest
+          : YieldExpenseType.expense,
+      title: json['title'] as String? ?? '',
+      category: json['category'] as String? ?? 'Other',
+      amountInr: (json['amountInr'] as num?)?.toDouble() ?? 0.0,
+      quantityKg: (json['quantityKg'] as num?)?.toDouble() ?? 0.0,
+      sector: json['sector'] as String? ?? 'Full Orchard',
+      paymentMode: json['paymentMode'] as String? ?? 'Cash',
+      partyName: json['partyName'] as String? ?? '',
+      note: json['note'] as String? ?? '',
+      date: DateTime.tryParse(json['date'] as String? ?? '') ?? DateTime.now(),
+    );
+  }
+}
+
 class OrchardNote {
   final String id;
   final String text;
@@ -226,8 +328,7 @@ class AppState extends ChangeNotifier {
     OrchardLocation(name: 'Ahmedabad', lat: 23.0225, lon: 72.5714, apmc: 'Ahmedabad APMC'),
   ];
 
-  static const String _defaultMandiApiKey =
-      '579b464db66ec23bdd00000193d38425650145026b93694937a3a08a';
+  static String get _defaultMandiApiKey => AppSecrets.mandiApiKey;
 
   static const List<String> _nearbyMandiNames = [
     'shrigonda',
@@ -273,6 +374,7 @@ class AppState extends ChangeNotifier {
   bool _hasCompletedOnboarding = false;
   bool _isMarathi = false;
   bool _isDarkMode = false;
+  String _colorThemeId = 'sage_mist';
   bool _alertsEnabled = true;
   bool _useFahrenheit = false;
   bool _useHectares = false;
@@ -305,7 +407,7 @@ class AppState extends ChangeNotifier {
   String? _weatherError;
 
   // Schedule
-  Map<String, List<Map<String, dynamic>>> _schedules = _defaultSchedules();
+  Map<String, List<Map<String, dynamic>>> _schedules = {};
 
   // Scan History
   List<ScanRecord> _scanHistory = [];
@@ -326,21 +428,20 @@ class AppState extends ChangeNotifier {
   List<Map<String, dynamic>> _agMarkets = [];
   List<Map<String, dynamic>> _agCommodities = [];
   List<Map<String, dynamic>> _agVarieties = [];
-  List<MandiPriceRecord> _mandiPrices = _defaultMandiPrices();
+  List<MandiPriceRecord> _mandiPrices = [];
 
   // Orchard Important Notes
-  List<OrchardNote> _notes = [
-    OrchardNote(
-      id: 'note_1',
-      text: 'Check Sector 1 drip pressure before morning fertigation.',
-      isPinned: true,
-      createdAt: DateTime.now(),
-    ),
-  ];
+  List<OrchardNote> _notes = [];
+
+  // Yield & Expense Logs
+  List<YieldExpenseEntry> _yieldExpenseLogs = [];
+
+  // Orchard Plots / Sectors
+  List<String> _orchards = ['Full Orchard', 'Sector A', 'Sector B', 'Nursery Plot'];
 
   // Supabase Community Forum & User Sync
   final SupabaseService _supabase = SupabaseService();
-  List<ForumPost> _forumPosts = _defaultForumPosts();
+  List<ForumPost> _forumPosts = [];
   bool _forumLoading = false;
   String? _forumError;
 
@@ -374,6 +475,7 @@ class AppState extends ChangeNotifier {
   }
   bool get isMarathi => _isMarathi;
   bool get isDarkMode => _isDarkMode;
+  String get colorThemeId => _colorThemeId;
   bool get alertsEnabled => _alertsEnabled;
   bool get useFahrenheit => _useFahrenheit;
   bool get useHectares => _useHectares;
@@ -425,68 +527,30 @@ class AppState extends ChangeNotifier {
     return List.unmodifiable(sorted);
   }
 
-  static List<MandiPriceRecord> _defaultMandiPrices() => const [
-        MandiPriceRecord(
-          commodity: 'Pomegranate',
-          variety: 'Bhagwa (Grade A)',
-          market: 'Shrigonda',
-          district: 'Ahilyanagar',
-          state: 'Maharashtra',
-          minPricePerQtl: 12500,
-          maxPricePerQtl: 17500,
-          modalPricePerQtl: 14800,
-          arrivalDate: 'Near You',
-          isLive: false,
-        ),
-        MandiPriceRecord(
-          commodity: 'Pomegranate',
-          variety: 'Arakta',
-          market: 'Ahilyanagar',
-          district: 'Ahilyanagar',
-          state: 'Maharashtra',
-          minPricePerQtl: 8200,
-          maxPricePerQtl: 11800,
-          modalPricePerQtl: 9800,
-          arrivalDate: 'Near You',
-          isLive: false,
-        ),
-        MandiPriceRecord(
-          commodity: 'Onion',
-          variety: 'Red',
-          market: 'Baramati',
-          district: 'Pune',
-          state: 'Maharashtra',
-          minPricePerQtl: 2100,
-          maxPricePerQtl: 3200,
-          modalPricePerQtl: 2700,
-          arrivalDate: 'Near You',
-          isLive: false,
-        ),
-        MandiPriceRecord(
-          commodity: 'Tomato',
-          variety: 'Hybrid',
-          market: 'Pune',
-          district: 'Pune',
-          state: 'Maharashtra',
-          minPricePerQtl: 2800,
-          maxPricePerQtl: 4100,
-          modalPricePerQtl: 3500,
-          arrivalDate: 'Near You',
-          isLive: false,
-        ),
-        MandiPriceRecord(
-          commodity: 'Pomegranate',
-          variety: 'Bhagwa Export',
-          market: 'Solapur',
-          district: 'Solapur',
-          state: 'Maharashtra',
-          minPricePerQtl: 12000,
-          maxPricePerQtl: 17200,
-          modalPricePerQtl: 14500,
-          arrivalDate: 'Near You',
-          isLive: false,
-        ),
-      ];
+  List<YieldExpenseEntry> get yieldExpenseLogs {
+    final sorted = List<YieldExpenseEntry>.from(_yieldExpenseLogs);
+    sorted.sort((a, b) => b.date.compareTo(a.date));
+    return List.unmodifiable(sorted);
+  }
+
+  List<String> get orchards => List.unmodifiable(_orchards);
+
+  double get totalYieldKg => _yieldExpenseLogs
+      .where((e) => e.isYield)
+      .fold(0.0, (sum, e) => sum + e.quantityKg);
+
+  double get totalExpensesInr => _yieldExpenseLogs
+      .where((e) => e.isExpense)
+      .fold(0.0, (sum, e) => sum + e.amountInr);
+
+  double get totalRevenueInr => _yieldExpenseLogs
+      .where((e) => e.isYield)
+      .fold(0.0, (sum, e) => sum + e.amountInr);
+
+  double get netYieldProfitInr => totalRevenueInr - totalExpensesInr;
+
+  double get costPerKgInr =>
+      totalYieldKg > 0 ? totalExpensesInr / totalYieldKg : 0.0;
 
   OrchardLocation get currentLocation {
     final preset = locations.where((l) => l.name == _locationName);
@@ -538,29 +602,6 @@ class AppState extends ChangeNotifier {
     return '₹$pricePerKg/kg';
   }
 
-  static Map<String, List<Map<String, dynamic>>> _defaultSchedules() {
-    final now = DateTime.now();
-    final today = dateKey(now);
-    final tomorrow = dateKey(now.add(const Duration(days: 1)));
-    final dayAfter = dateKey(now.add(const Duration(days: 2)));
-    return {
-      today: [
-        {"time": "07:30 AM", "title": "Weedicide Spray", "desc": "Sector 1 (Bhagwa)", "done": true},
-        {"time": "01:00 PM", "title": "Fungicide Spray", "desc": "Bordeaux mixture 0.5%", "done": false},
-        {"time": "04:30 PM", "title": "Drip Irrigation", "desc": "Drip Line 4 • 60 mins", "done": false},
-        {"time": "07:30 PM", "title": "NPK 19:19:19", "desc": "Fertigation Tank 2", "done": false},
-      ],
-      tomorrow: [
-        {"time": "08:00 AM", "title": "Drip Line Flush", "desc": "All 4 sub-mains clean", "done": false},
-        {"time": "05:00 PM", "title": "Neem Oil Spray", "desc": "1500 ppm preventive spray", "done": false},
-      ],
-      dayAfter: [
-        {"time": "07:00 AM", "title": "Prune Dry Twigs", "desc": "Remove dead shoots", "done": false},
-        {"time": "06:00 PM", "title": "Soil Moisture Check", "desc": "Verify root-zone tensiometer", "done": false},
-      ],
-    };
-  }
-
   Future<void> init({String? initialFarmerName}) async {
     if (_initialized) return;
     _initialized = true;
@@ -586,6 +627,8 @@ class AppState extends ChangeNotifier {
       _isMarathi = _prefs?.getBool('isMarathi') ?? false;
       _isDarkMode = _prefs?.getBool('isDarkMode') ?? false;
       isDarkTheme = _isDarkMode;
+      _colorThemeId = _prefs?.getString('colorThemeId') ?? 'sage_mist';
+      activeThemeId = _colorThemeId;
       _alertsEnabled = _prefs?.getBool('alertsEnabled') ?? true;
       _useFahrenheit = _prefs?.getBool('useFahrenheit') ?? false;
       _useHectares = _prefs?.getBool('useHectares') ?? false;
@@ -659,6 +702,19 @@ class AppState extends ChangeNotifier {
             .toList();
       }
 
+      final yieldLogsJson = _prefs?.getString('yieldExpenseLogs');
+      if (yieldLogsJson != null) {
+        final decoded = jsonDecode(yieldLogsJson) as List<dynamic>;
+        _yieldExpenseLogs = decoded
+            .map((e) => YieldExpenseEntry.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList();
+      }
+
+      final savedOrchards = _prefs?.getStringList('orchardsList');
+      if (savedOrchards != null && savedOrchards.isNotEmpty) {
+        _orchards = savedOrchards;
+      }
+
       final sbUrl = _prefs?.getString('supabaseUrl') ?? '';
       final sbKey = _prefs?.getString('supabaseAnonKey') ?? '';
       if (sbUrl.isNotEmpty && sbKey.isNotEmpty) {
@@ -667,6 +723,19 @@ class AppState extends ChangeNotifier {
       }
       _supabaseUserId = _prefs?.getString('supabaseUserId') ?? '';
       _supabase.accessToken = _prefs?.getString('supabaseAccessToken') ?? '';
+      final savedRefresh = _prefs?.getString('supabaseRefreshToken') ?? '';
+      if (savedRefresh.isNotEmpty) {
+        try {
+          final refreshed = await _supabase.refreshSession(savedRefresh);
+          if (refreshed.accessToken.isNotEmpty) {
+            _supabase.accessToken = refreshed.accessToken;
+            _supabaseUserId = refreshed.userId;
+            await _prefs?.setString('supabaseAccessToken', refreshed.accessToken);
+            await _prefs?.setString('supabaseRefreshToken', refreshed.refreshToken);
+            await _prefs?.setString('supabaseUserId', refreshed.userId);
+          }
+        } catch (_) {}
+      }
 
       final forumJson = _prefs?.getString('forumPostsCache');
       if (forumJson != null) {
@@ -700,6 +769,10 @@ class AppState extends ChangeNotifier {
         fetchLiveMandiPrices(),
       ]);
     }
+    await Future.wait([
+      fetchForumPosts(),
+      fetchSupabaseUserData(),
+    ]);
   }
 
   Future<void> detectCurrentLocation() async {
@@ -888,6 +961,25 @@ class AppState extends ChangeNotifier {
     await _prefs?.setBool('isGuest', false);
     await _prefs?.setString('userEmail', _userEmail);
     await _prefs?.setString('avatarUrl', _avatarUrl);
+
+    final idToken = account.authentication.idToken;
+    if (idToken != null && idToken.isNotEmpty) {
+      final session = await _supabase.signInWithGoogleIdToken(idToken);
+      _supabase.accessToken = session.accessToken;
+      _supabaseUserId = session.userId;
+      await _prefs?.setString('supabaseUserId', _supabaseUserId);
+      await _prefs?.setString('supabaseAccessToken', session.accessToken);
+      if (session.refreshToken.isNotEmpty) {
+        await _prefs?.setString('supabaseRefreshToken', session.refreshToken);
+      }
+      notifyListeners();
+      await syncProfileToSupabase();
+      await Future.wait([
+        fetchForumPosts(),
+        fetchSupabaseUserData(),
+      ]);
+      return;
+    }
     notifyListeners();
   }
 
@@ -955,7 +1047,10 @@ class AppState extends ChangeNotifier {
       await _prefs?.setString('supabaseAccessToken', session.accessToken);
       notifyListeners();
       await syncProfileToSupabase();
-      await fetchForumPosts();
+      await Future.wait([
+        fetchForumPosts(),
+        fetchSupabaseUserData(),
+      ]);
       return true;
     } catch (_) {
       return false;
@@ -981,9 +1076,15 @@ class AppState extends ChangeNotifier {
     await _prefs?.setString('userEmail', _userEmail);
     await _prefs?.setString('supabaseUserId', _supabaseUserId);
     await _prefs?.setString('supabaseAccessToken', session.accessToken);
+    if (session.refreshToken.isNotEmpty) {
+      await _prefs?.setString('supabaseRefreshToken', session.refreshToken);
+    }
     notifyListeners();
     await syncProfileToSupabase();
-    await fetchForumPosts();
+    await Future.wait([
+      fetchForumPosts(),
+      fetchSupabaseUserData(),
+    ]);
   }
 
   Future<bool> signUpWithSupabase({
@@ -1036,6 +1137,7 @@ class AppState extends ChangeNotifier {
     await _prefs?.remove('avatarUrl');
     await _prefs?.remove('supabaseUserId');
     await _prefs?.remove('supabaseAccessToken');
+    await _prefs?.remove('supabaseRefreshToken');
     notifyListeners();
   }
 
@@ -1300,6 +1402,14 @@ class AppState extends ChangeNotifier {
     _isDarkMode = value;
     isDarkTheme = value;
     await _prefs?.setBool('isDarkMode', value);
+    notifyListeners();
+  }
+
+  Future<void> setColorTheme(String themeId) async {
+    if (_colorThemeId == themeId) return;
+    _colorThemeId = themeId;
+    activeThemeId = themeId;
+    await _prefs?.setString('colorThemeId', themeId);
     notifyListeners();
   }
 
@@ -1616,71 +1726,137 @@ class AppState extends ChangeNotifier {
     );
   }
 
-  Future<void> resetDemoData() async {
-    _schedules = _defaultSchedules();
-    _scanHistory.clear();
-    await _saveSchedules();
-    await _prefs?.remove('scanHistory');
-    notifyListeners();
+  Future<void> addYieldExpenseEntry({
+    required YieldExpenseType type,
+    required String title,
+    required String category,
+    required double amountInr,
+    double quantityKg = 0.0,
+    String sector = 'Full Orchard',
+    String paymentMode = 'Cash',
+    String partyName = '',
+    String note = '',
+    DateTime? date,
+  }) async {
+    final cleanTitle = title.trim();
+    if (cleanTitle.isEmpty) return;
+      final entry = YieldExpenseEntry(
+        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        type: type,
+        title: cleanTitle,
+        category: category,
+        amountInr: amountInr,
+        quantityKg: quantityKg,
+        sector: sector,
+        paymentMode: paymentMode,
+        partyName: partyName.trim(),
+        note: note.trim(),
+        date: date ?? DateTime.now(),
+      );
+      _yieldExpenseLogs.insert(0, entry);
+      await _saveYieldExpenseLogs();
+      notifyListeners();
+      if (hasSupabaseSession) {
+        try {
+          await _supabase.upsertYieldExpenseLog(entry.toSupabaseJson(_supabaseUserId));
+        } catch (_) {}
+      }
   }
 
-  static List<ForumPost> _defaultForumPosts() {
-    final now = DateTime.now();
-    return [
-      ForumPost(
-        id: 'post_1',
-        authorName: 'Ramesh Patil',
-        authorLocation: 'Shrigonda • Bhagwa',
-        category: 'Pests & Disease',
-        title: 'Small dark spots on young pomegranate fruit after light rain?',
-        body:
-            'Seeing tiny oily spots on 40-day fruits in Sector B after yesterday evening drizzle. Should I spray Copper Oxychloride or wait for dry sun?',
-        replyCount: 2,
-        createdAt: now.subtract(const Duration(hours: 3)),
-        replies: [
-          ForumReply(
-            id: 'rep_1',
-            postId: 'post_1',
-            authorName: 'Suresh Deshmukh',
-            authorLocation: 'Baramati',
-            body:
-                'Looks like early bacterial blight (Telya) risk. Spray Streptocycline + Copper Oxychloride early morning before 8 AM and prune touched twigs.',
-            createdAt: now.subtract(const Duration(hours: 2, minutes: 20)),
-          ),
-          ForumReply(
-            id: 'rep_2',
-            postId: 'post_1',
-            authorName: 'Dr. Kulkarni (Agro)',
-            authorLocation: 'Pune',
-            body:
-                'Agreed — avoid overhead wetting and keep drip interval spaced until humidity drops below 65%.',
-            createdAt: now.subtract(const Duration(hours: 1, minutes: 45)),
-          ),
-        ],
-      ),
-      ForumPost(
-        id: 'post_2',
-        authorName: 'Mahesh Shinde',
-        authorLocation: 'Solapur • Drip Irrigation',
-        category: 'Irrigation',
-        title: 'Best fertigation EC & schedule during fruit sizing stage?',
-        body:
-            'Fruits are around 120g now. Running 0:52:34 twice a week — how many minutes per acre are you keeping drip ON?',
-        replyCount: 1,
-        createdAt: now.subtract(const Duration(hours: 7)),
-        replies: [
-          ForumReply(
-            id: 'rep_3',
-            postId: 'post_2',
-            authorName: 'Nitin Pawar',
-            authorLocation: 'Sangola',
-            body:
-                'Keep EC around 1.4–1.6 mS/cm and split 45 mins drip per acre into two short pulses so root zone stays aerated.',
-            createdAt: now.subtract(const Duration(hours: 5)),
-          ),
-        ],
-      ),
-    ];
+  Future<void> updateYieldExpenseEntry({
+    required String id,
+    required YieldExpenseType type,
+    required String title,
+    required String category,
+    required double amountInr,
+    double quantityKg = 0.0,
+    String sector = 'Full Orchard',
+    String paymentMode = 'Cash',
+    String partyName = '',
+    String note = '',
+    required DateTime date,
+  }) async {
+    final idx = _yieldExpenseLogs.indexWhere((e) => e.id == id);
+    if (idx == -1) return;
+    final cleanTitle = title.trim();
+    if (cleanTitle.isEmpty) return;
+    final updated = YieldExpenseEntry(
+      id: id,
+      type: type,
+      title: cleanTitle,
+      category: category,
+      amountInr: amountInr,
+      quantityKg: quantityKg,
+      sector: sector,
+      paymentMode: paymentMode,
+      partyName: partyName.trim(),
+      note: note.trim(),
+      date: date,
+    );
+    _yieldExpenseLogs[idx] = updated;
+    await _saveYieldExpenseLogs();
+    notifyListeners();
+    if (hasSupabaseSession) {
+      try {
+        await _supabase.upsertYieldExpenseLog(updated.toSupabaseJson(_supabaseUserId));
+      } catch (_) {}
+    }
+  }
+
+  Future<void> deleteYieldExpenseEntry(String id) async {
+    _yieldExpenseLogs.removeWhere((e) => e.id == id);
+    await _saveYieldExpenseLogs();
+    notifyListeners();
+    if (hasSupabaseSession) {
+      try {
+        await _supabase.deleteYieldExpenseLog(id);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> addOrchard(String name) async {
+    final clean = name.trim();
+    if (clean.isEmpty || _orchards.contains(clean)) return;
+    _orchards.add(clean);
+    await _prefs?.setStringList('orchardsList', _orchards);
+    notifyListeners();
+    await syncProfileToSupabase();
+  }
+
+  Future<void> renameOrchard(int index, String newName) async {
+    final clean = newName.trim();
+    if (clean.isEmpty || index < 0 || index >= _orchards.length) return;
+    _orchards[index] = clean;
+    await _prefs?.setStringList('orchardsList', _orchards);
+    notifyListeners();
+    await syncProfileToSupabase();
+  }
+
+  Future<void> removeOrchard(int index) async {
+    if (index < 0 || index >= _orchards.length || _orchards.length <= 1) return;
+    _orchards.removeAt(index);
+    await _prefs?.setStringList('orchardsList', _orchards);
+    notifyListeners();
+    await syncProfileToSupabase();
+  }
+
+  Future<void> _saveYieldExpenseLogs() async {
+    await _prefs?.setString(
+      'yieldExpenseLogs',
+      jsonEncode(_yieldExpenseLogs.map((e) => e.toJson()).toList()),
+    );
+  }
+
+  Future<void> resetDemoData() async {
+    _schedules = {};
+    _scanHistory.clear();
+    _notes.clear();
+    _yieldExpenseLogs.clear();
+    await _saveSchedules();
+    await _saveNotes();
+    await _saveYieldExpenseLogs();
+    await _prefs?.remove('scanHistory');
+    notifyListeners();
   }
 
   Future<void> configureSupabase(String url, String anonKey) async {
@@ -1712,7 +1888,43 @@ class AppState extends ChangeNotifier {
         cropVariety: _cropVariety,
         acreage: _acreage,
         email: _userEmail,
+        soilType: _soilType,
+        orchards: _orchards,
       );
+    } catch (_) {}
+  }
+
+  Future<void> fetchSupabaseUserData() async {
+    if (!_supabase.isConfigured || !hasSupabaseSession) return;
+    try {
+      final profile = await _supabase.fetchProfile(_profileId);
+      if (profile != null) {
+        _farmerName = (profile['farmer_name'] as String?) ?? _farmerName;
+        _orchardName = (profile['orchard_name'] as String?) ?? _orchardName;
+        _locationName = (profile['location_name'] as String?) ?? _locationName;
+        _cropVariety = (profile['crop_variety'] as String?) ?? _cropVariety;
+        _acreage = (profile['acreage'] as num?)?.toDouble() ?? _acreage;
+        _soilType = (profile['soil_type'] as String?) ?? _soilType;
+        final rawOrchards = profile['orchards'] as List<dynamic>?;
+        if (rawOrchards != null && rawOrchards.isNotEmpty) {
+          _orchards = rawOrchards.map((e) => e.toString()).toList();
+          await _prefs?.setStringList('orchardsList', _orchards);
+        }
+        await _prefs?.setString('farmerName', _farmerName);
+        await _prefs?.setString('orchardName', _orchardName);
+        await _prefs?.setString('locationName', _locationName);
+        await _prefs?.setString('cropVariety', _cropVariety);
+        await _prefs?.setDouble('acreage', _acreage);
+        await _prefs?.setString('soilType', _soilType);
+      }
+      final remoteLogs = await _supabase.fetchYieldExpenseLogs(_supabaseUserId);
+      if (remoteLogs.isNotEmpty) {
+        _yieldExpenseLogs = remoteLogs
+            .map((e) => YieldExpenseEntry.fromSupabaseJson(e))
+            .toList();
+        await _saveYieldExpenseLogs();
+      }
+      notifyListeners();
     } catch (_) {}
   }
 
@@ -1759,10 +1971,11 @@ class AppState extends ChangeNotifier {
     required String category,
     required String title,
     required String body,
+    String imageUrl = '',
   }) async {
     final cleanTitle = title.trim();
     final cleanBody = body.trim();
-    if (cleanTitle.isEmpty || cleanBody.isEmpty) return;
+    if (cleanTitle.isEmpty || (cleanBody.isEmpty && imageUrl.isEmpty)) return;
 
     final post = ForumPost(
       id: 'post_${DateTime.now().millisecondsSinceEpoch}',
@@ -1771,6 +1984,7 @@ class AppState extends ChangeNotifier {
       category: category,
       title: cleanTitle,
       body: cleanBody,
+      imageUrl: imageUrl,
       replyCount: 0,
       createdAt: DateTime.now(),
       replies: const [],
@@ -1792,9 +2006,10 @@ class AppState extends ChangeNotifier {
   Future<void> replyToForumPost({
     required String postId,
     required String body,
+    String imageUrl = '',
   }) async {
     final cleanBody = body.trim();
-    if (cleanBody.isEmpty) return;
+    if (cleanBody.isEmpty && imageUrl.isEmpty) return;
     final idx = _forumPosts.indexWhere((p) => p.id == postId);
     if (idx == -1) return;
 
@@ -1804,6 +2019,7 @@ class AppState extends ChangeNotifier {
       authorName: _farmerName,
       authorLocation: _locationName,
       body: cleanBody,
+      imageUrl: imageUrl,
       createdAt: DateTime.now(),
     );
     final updatedReplies = [..._forumPosts[idx].replies, reply];

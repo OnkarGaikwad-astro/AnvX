@@ -1,12 +1,20 @@
+import 'dart:convert';
 import 'package:anvx/loginPage.dart';
 import 'package:anvx/services/app_state.dart';
 import 'package:anvx/services/supabase_service.dart';
+import 'package:anvx/tools/app_strings.dart';
 import 'package:anvx/tools/colorTheme.dart';
+import 'package:anvx/tools/haptics.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 
 class CommunityChatPage extends StatefulWidget {
   const CommunityChatPage({super.key});
+
+  static void openAskSheet(BuildContext context) {
+    _CommunityChatPageState._showNewPostSheet(context);
+  }
 
   @override
   State<CommunityChatPage> createState() => _CommunityChatPageState();
@@ -51,8 +59,9 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
     return '${diff.inDays}d ago';
   }
 
-  bool _guardProtectedAction(BuildContext context, String actionName) {
-    if (_state.isGuest && !_state.hasSupabaseSession) {
+  static bool _guardProtectedAction(BuildContext context, String actionName) {
+    final state = AppState.instance;
+    if (state.isGuest && !state.hasSupabaseSession) {
       showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -74,7 +83,7 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: Text("Cancel", style: GoogleFonts.josefinSans(color: kTextSecondary)),
+              child: Text(S.pick("Cancel", "रद्द करा"), style: GoogleFonts.josefinSans(color: kTextSecondary)),
             ),
             ElevatedButton(
               onPressed: () {
@@ -89,7 +98,7 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
                 backgroundColor: kSmartPrimary,
                 foregroundColor: Colors.white,
               ),
-              child: Text("Sign In", style: GoogleFonts.josefinSans()),
+              child: Text(S.pick("Sign In", "साइन इन"), style: GoogleFonts.josefinSans()),
             ),
           ],
         ),
@@ -99,11 +108,98 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
     return true;
   }
 
-  void _openNewPostSheet() {
+  static Future<String?> _pickForumImage(ImageSource source) async {
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(
+        source: source,
+        maxWidth: 900,
+        imageQuality: 70,
+      );
+      if (picked == null) return null;
+      final bytes = await picked.readAsBytes();
+      return 'data:image/jpeg;base64,${base64Encode(bytes)}';
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Widget _buildForumImage(
+    BuildContext context,
+    String imageUrl, {
+    double height = 160,
+  }) {
+    if (imageUrl.isEmpty) return const SizedBox.shrink();
+    Widget buildImg({BoxFit fit = BoxFit.cover, double? h}) {
+      if (imageUrl.startsWith('data:image')) {
+        final commaIdx = imageUrl.indexOf(',');
+        if (commaIdx == -1) return const SizedBox.shrink();
+        final bytes = base64Decode(imageUrl.substring(commaIdx + 1));
+        return Image.memory(bytes, height: h, width: double.infinity, fit: fit);
+      }
+      return Image.network(
+        imageUrl,
+        height: h,
+        width: double.infinity,
+        fit: fit,
+        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      );
+    }
+
+    return GestureDetector(
+      onTap: () {
+        AppHaptics.tap();
+        showDialog<void>(
+          context: context,
+          barrierColor: Colors.black.withValues(alpha: 0.9),
+          builder: (dCtx) => Dialog(
+            backgroundColor: Colors.transparent,
+            insetPadding: const EdgeInsets.all(12),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                InteractiveViewer(
+                  minScale: 0.8,
+                  maxScale: 4.0,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: buildImg(fit: BoxFit.contain),
+                  ),
+                ),
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: IconButton.filled(
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.black.withValues(alpha: 0.65),
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: () {
+                      AppHaptics.tap();
+                      Navigator.pop(dCtx);
+                    },
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: buildImg(h: height),
+      ),
+    );
+  }
+
+  static void _showNewPostSheet(BuildContext context) {
     if (!_guardProtectedAction(context, "post a question")) return;
+    final state = AppState.instance;
     final titleCtrl = TextEditingController();
     final bodyCtrl = TextEditingController();
     String category = 'Pests & Disease';
+    String attachedImage = '';
 
     showModalBottomSheet(
       context: context,
@@ -139,7 +235,7 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      "Ask the Community",
+                      S.pick("Ask the Community", "समुदायाला विचारा"),
                       style: GoogleFonts.josefinSans(
                         fontSize: 19,
                         fontWeight: FontWeight.w600,
@@ -148,7 +244,7 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      "Share an orchard issue or question — others can reply in a thread.",
+                      S.pick("Share an orchard issue or question — others can reply in a thread.", "बागेची समस्या किंवा प्रश्न विचारा — इतर शेतकरी उत्तर देतील."),
                       style: GoogleFonts.josefinSans(
                         fontSize: 12,
                         color: kTextSecondary,
@@ -163,7 +259,10 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
                           .map((cat) {
                         final selected = category == cat;
                         return GestureDetector(
-                          onTap: () => setModalState(() => category = cat),
+                          onTap: () {
+                            AppHaptics.select();
+                            setModalState(() => category = cat);
+                          },
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                             decoration: BoxDecoration(
@@ -174,7 +273,7 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
                               ),
                             ),
                             child: Text(
-                              cat,
+                              S.data(cat),
                               style: GoogleFonts.josefinSans(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
@@ -190,7 +289,7 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
                       controller: titleCtrl,
                       style: GoogleFonts.josefinSans(color: kTextPrimary, fontSize: 14),
                       decoration: InputDecoration(
-                        labelText: "Topic / Short Question",
+                        labelText: S.pick("Topic / Short Question", "विषय / छोटा प्रश्न"),
                         labelStyle: GoogleFonts.josefinSans(color: kTextSecondary, fontSize: 13),
                         filled: true,
                         fillColor: kSmartSurface2,
@@ -210,7 +309,7 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
                       maxLines: 4,
                       style: GoogleFonts.josefinSans(color: kTextPrimary, fontSize: 14),
                       decoration: InputDecoration(
-                        labelText: "Describe symptoms, crop stage, or question...",
+                        labelText: S.pick("Describe symptoms, crop stage, or question...", "लक्षणे, पीक अवस्था किंवा प्रश्न लिहा..."),
                         alignLabelWithHint: true,
                         labelStyle: GoogleFonts.josefinSans(color: kTextSecondary, fontSize: 13),
                         filled: true,
@@ -225,19 +324,89 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            AppHaptics.tap();
+                            final img = await _pickForumImage(ImageSource.gallery);
+                            if (img != null) {
+                              AppHaptics.select();
+                              setModalState(() => attachedImage = img);
+                            }
+                          },
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: kSmartPrimary,
+                            side: BorderSide(color: kSmartPrimary.withValues(alpha: 0.4)),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          icon: const Icon(Icons.photo_library_outlined, size: 17),
+                          label: Text(S.pick("Gallery", "गॅलरी"), style: GoogleFonts.josefinSans(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            AppHaptics.tap();
+                            final img = await _pickForumImage(ImageSource.camera);
+                            if (img != null) {
+                              AppHaptics.select();
+                              setModalState(() => attachedImage = img);
+                            }
+                          },
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: kSmartPrimary,
+                            side: BorderSide(color: kSmartPrimary.withValues(alpha: 0.4)),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          icon: const Icon(Icons.camera_alt_outlined, size: 17),
+                          label: Text(S.pick("Camera", "कॅमेरा"), style: GoogleFonts.josefinSans(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                        ),
+                      ],
+                    ),
+                    if (attachedImage.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Stack(
+                        children: [
+                          _buildForumImage(ctx, attachedImage, height: 140),
+                          Positioned(
+                            top: 8,
+                            right: 8,
+                            child: GestureDetector(
+                              onTap: () {
+                                AppHaptics.tap();
+                                setModalState(() => attachedImage = '');
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.all(5),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.6),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.close_rounded, size: 15, color: Colors.white),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 14),
                     SizedBox(
                       width: double.infinity,
                       height: 48,
                       child: ElevatedButton.icon(
                         onPressed: () async {
-                          if (titleCtrl.text.trim().isEmpty || bodyCtrl.text.trim().isEmpty) {
+                          if (titleCtrl.text.trim().isEmpty ||
+                              (bodyCtrl.text.trim().isEmpty && attachedImage.isEmpty)) {
+                            AppHaptics.vibrate();
                             return;
                           }
-                          await _state.createForumPost(
+                          AppHaptics.heavy();
+                          await state.createForumPost(
                             category: category,
                             title: titleCtrl.text,
                             body: bodyCtrl.text,
+                            imageUrl: attachedImage,
                           );
                           if (ctx.mounted) Navigator.pop(ctx);
                         },
@@ -250,7 +419,7 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
                         ),
                         icon: const Icon(Icons.send_rounded, size: 18),
                         label: Text(
-                          "Post to Forum",
+                          S.pick("Post to Forum", "फोरमवर पोस्ट करा"),
                           style: GoogleFonts.josefinSans(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
@@ -297,7 +466,7 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            "Community Forum",
+                            S.t('community_forum'),
                             style: GoogleFonts.josefinSans(
                               fontSize: 22,
                               fontWeight: FontWeight.w600,
@@ -316,7 +485,7 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
                               const SizedBox(width: 5),
                               Flexible(
                                 child: Text(
-                                  "Grower Discussions & Support Threads",
+                                  S.t('community_sub'),
                                   overflow: TextOverflow.ellipsis,
                                   style: GoogleFonts.josefinSans(
                                     fontSize: 12,
@@ -328,26 +497,6 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
                             ],
                           ),
                         ],
-                      ),
-                    ),
-                    ElevatedButton.icon(
-                      onPressed: _openNewPostSheet,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: kSmartPrimary,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      icon: const Icon(Icons.add_comment_rounded, size: 17),
-                      label: Text(
-                        "Ask",
-                        style: GoogleFonts.josefinSans(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
                       ),
                     ),
                   ],
@@ -362,7 +511,10 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
                     children: _categories.map((cat) {
                       final isSelected = _selectedCategory == cat;
                       return GestureDetector(
-                        onTap: () => setState(() => _selectedCategory = cat),
+                        onTap: () {
+                          AppHaptics.select();
+                          setState(() => _selectedCategory = cat);
+                        },
                         child: Container(
                           margin: const EdgeInsets.only(right: 8),
                           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
@@ -375,7 +527,7 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
                             ),
                           ),
                           child: Text(
-                            cat,
+                            S.data(cat),
                             style: GoogleFonts.josefinSans(
                               fontSize: 12.5,
                               fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
@@ -460,7 +612,7 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
                                         ),
                                       ),
                                       Text(
-                                        "${post.authorLocation} • ${_timeAgo(post.createdAt)}",
+                                        "${S.data(post.authorLocation)} • ${_timeAgo(post.createdAt)}",
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: GoogleFonts.josefinSans(
@@ -509,6 +661,10 @@ class _CommunityChatPageState extends State<CommunityChatPage> {
                                 height: 1.35,
                               ),
                             ),
+                            if (post.imageUrl.isNotEmpty) ...[
+                              const SizedBox(height: 10),
+                              _CommunityChatPageState._buildForumImage(context, post.imageUrl, height: 145),
+                            ],
                             const SizedBox(height: 12),
                             Row(
                               children: [
@@ -569,6 +725,7 @@ class _ForumThreadPage extends StatefulWidget {
 class _ForumThreadPageState extends State<_ForumThreadPage> {
   final AppState _state = AppState.instance;
   final TextEditingController _replyCtrl = TextEditingController();
+  String _replyImageUrl = '';
 
   @override
   void initState() {
@@ -607,7 +764,7 @@ class _ForumThreadPageState extends State<_ForumThreadPage> {
       return Scaffold(
         backgroundColor: kBackground,
         appBar: AppBar(backgroundColor: kSmartSurface),
-        body: const Center(child: Text("Thread not found")),
+        body: Center(child: Text(S.pick("Thread not found", "चर्चा सापडली नाही"))),
       );
     }
 
@@ -619,10 +776,13 @@ class _ForumThreadPageState extends State<_ForumThreadPage> {
         scrolledUnderElevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new_rounded, size: 19, color: kTextPrimary),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () {
+            AppHaptics.tap();
+            Navigator.pop(context);
+          },
         ),
         title: Text(
-          "Thread",
+          S.pick("Thread", "चर्चा"),
           style: GoogleFonts.josefinSans(
             fontSize: 18,
             fontWeight: FontWeight.w600,
@@ -722,12 +882,16 @@ class _ForumThreadPageState extends State<_ForumThreadPage> {
                           height: 1.4,
                         ),
                       ),
+                      if (post.imageUrl.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        _CommunityChatPageState._buildForumImage(context, post.imageUrl, height: 180),
+                      ],
                     ],
                   ),
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  "Replies (${post.replies.length})",
+                  "${S.pick('Replies', 'उत्तरे')} (${post.replies.length})",
                   style: GoogleFonts.josefinSans(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -798,14 +962,19 @@ class _ForumThreadPageState extends State<_ForumThreadPage> {
                               ],
                             ),
                             const SizedBox(height: 6),
-                            Text(
-                              rep.body,
-                              style: GoogleFonts.josefinSans(
-                                fontSize: 13.5,
-                                color: kTextPrimary,
-                                height: 1.35,
+                            if (rep.body.isNotEmpty)
+                              Text(
+                                rep.body,
+                                style: GoogleFonts.josefinSans(
+                                  fontSize: 13.5,
+                                  color: kTextPrimary,
+                                  height: 1.35,
+                                ),
                               ),
-                            ),
+                            if (rep.imageUrl.isNotEmpty) ...[
+                              if (rep.body.isNotEmpty) const SizedBox(height: 8),
+                              _CommunityChatPageState._buildForumImage(context, rep.imageUrl, height: 150),
+                            ],
                           ],
                         ),
                       ),
@@ -829,87 +998,141 @@ class _ForumThreadPageState extends State<_ForumThreadPage> {
                 top: BorderSide(color: kSmartBorderSubtle, width: 0.8),
               ),
             ),
-            child: Row(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: TextField(
-                    controller: _replyCtrl,
-                    style: GoogleFonts.josefinSans(color: kTextPrimary, fontSize: 14),
-                    decoration: InputDecoration(
-                      hintText: "Reply to this thread...",
-                      hintStyle: GoogleFonts.josefinSans(color: kTextHint, fontSize: 13),
-                      filled: true,
-                      fillColor: kSmartSurface2,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide(color: kSmartBorderSubtle),
+                if (_replyImageUrl.isNotEmpty) ...[
+                  Stack(
+                    children: [
+                      _CommunityChatPageState._buildForumImage(context, _replyImageUrl, height: 90),
+                      Positioned(
+                        top: 6,
+                        right: 6,
+                        child: GestureDetector(
+                          onTap: () {
+                            AppHaptics.tap();
+                            setState(() => _replyImageUrl = '');
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.6),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.close_rounded, size: 14, color: Colors.white),
+                          ),
+                        ),
                       ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide(color: kSmartBorderSubtle),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                Row(
+                  children: [
+                    IconButton(
+                      onPressed: () async {
+                        AppHaptics.tap();
+                        final img = await _CommunityChatPageState._pickForumImage(ImageSource.gallery);
+                        if (img != null && mounted) {
+                          AppHaptics.select();
+                          setState(() => _replyImageUrl = img);
+                        }
+                      },
+                      icon: Icon(Icons.add_photo_alternate_outlined, color: kPrimary),
+                      tooltip: "Attach image",
+                    ),
+                    Expanded(
+                      child: TextField(
+                        controller: _replyCtrl,
+                        style: GoogleFonts.josefinSans(color: kTextPrimary, fontSize: 14),
+                        decoration: InputDecoration(
+                          hintText: S.pick("Reply to this thread...", "या चर्चेला उत्तर द्या..."),
+                          hintStyle: GoogleFonts.josefinSans(color: kTextHint, fontSize: 13),
+                          filled: true,
+                          fillColor: kSmartSurface2,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide(color: kSmartBorderSubtle),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide(color: kSmartBorderSubtle),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton.filled(
-                  onPressed: () async {
-                    if (_state.isGuest && !_state.hasSupabaseSession) {
-                      showDialog<void>(
-                        context: context,
-                        builder: (ctx) => AlertDialog(
-                          backgroundColor: kSmartSurface,
-                          title: Text(
-                            "Sign In Required",
-                            style: GoogleFonts.josefinSans(
-                              fontWeight: FontWeight.w600,
-                              color: kTextPrimary,
-                            ),
-                          ),
-                          content: Text(
-                            "Please sign in with your AnvX email account to reply to threads.",
-                            style: GoogleFonts.josefinSans(
-                              fontSize: 13.5,
-                              color: kTextSecondary,
-                            ),
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(ctx),
-                              child: Text("Cancel", style: GoogleFonts.josefinSans(color: kTextSecondary)),
-                            ),
-                            ElevatedButton(
-                              onPressed: () {
-                                Navigator.pop(ctx);
-                                Navigator.pushAndRemoveUntil(
-                                  context,
-                                  MaterialPageRoute(builder: (_) => const LoginPage()),
-                                  (_) => false,
-                                );
-                              },
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: kSmartPrimary,
-                                foregroundColor: Colors.white,
+                    const SizedBox(width: 8),
+                    IconButton.filled(
+                      onPressed: () async {
+                        if (_state.isGuest && !_state.hasSupabaseSession) {
+                          showDialog<void>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              backgroundColor: kSmartSurface,
+                              title: Text(
+                                "Sign In Required",
+                                style: GoogleFonts.josefinSans(
+                                  fontWeight: FontWeight.w600,
+                                  color: kTextPrimary,
+                                ),
                               ),
-                              child: Text("Sign In", style: GoogleFonts.josefinSans()),
+                              content: Text(
+                                "Please sign in with your AnvX email account to reply to threads.",
+                                style: GoogleFonts.josefinSans(
+                                  fontSize: 13.5,
+                                  color: kTextSecondary,
+                                ),
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx),
+                                  child: Text(S.pick("Cancel", "रद्द करा"), style: GoogleFonts.josefinSans(color: kTextSecondary)),
+                                ),
+                                ElevatedButton(
+                                  onPressed: () {
+                                    Navigator.pop(ctx);
+                                    Navigator.pushAndRemoveUntil(
+                                      context,
+                                      MaterialPageRoute(builder: (_) => const LoginPage()),
+                                      (_) => false,
+                                    );
+                                  },
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: kSmartPrimary,
+                                    foregroundColor: Colors.white,
+                                  ),
+                                  child: Text(S.pick("Sign In", "साइन इन"), style: GoogleFonts.josefinSans()),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                      );
-                      return;
-                    }
-                    final txt = _replyCtrl.text.trim();
-                    if (txt.isEmpty) return;
-                    _replyCtrl.clear();
-                    await _state.replyToForumPost(postId: widget.postId, body: txt);
-                  },
+                          );
+                          return;
+                        }
+                        final txt = _replyCtrl.text.trim();
+                        final img = _replyImageUrl;
+                        if (txt.isEmpty && img.isEmpty) {
+                          AppHaptics.vibrate();
+                          return;
+                        }
+                        AppHaptics.heavy();
+                        _replyCtrl.clear();
+                        setState(() => _replyImageUrl = '');
+                        await _state.replyToForumPost(
+                          postId: widget.postId,
+                          body: txt,
+                          imageUrl: img,
+                        );
+                      },
                   style: IconButton.styleFrom(
                     backgroundColor: kSmartPrimary,
                     foregroundColor: Colors.white,
                   ),
                   icon: const Icon(Icons.send_rounded, size: 19),
                 ),
+              ],
+            ),
               ],
             ),
           ),

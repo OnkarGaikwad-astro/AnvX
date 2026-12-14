@@ -1,6 +1,9 @@
 import 'package:anvx/services/app_state.dart';
 import 'package:anvx/settingsPage.dart';
+import 'package:anvx/tools/app_strings.dart';
 import 'package:anvx/tools/colorTheme.dart';
+import 'package:anvx/tools/haptics.dart';
+import 'package:anvx/yieldExpensesPage.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -41,10 +44,13 @@ class _FarmProfilePageState extends State<FarmProfilePage> {
         scrolledUnderElevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new_rounded, size: 19, color: kTextPrimary),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () {
+            AppHaptics.tap();
+            Navigator.pop(context);
+          },
         ),
         title: Text(
-          "My Farm & Sensors",
+          S.t('my_farm_sensors'),
           style: GoogleFonts.josefinSans(
             fontSize: 18,
             fontWeight: FontWeight.w600,
@@ -82,7 +88,7 @@ class _FarmProfilePageState extends State<FarmProfilePage> {
                         height: 58,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(16),
-                          gradient: const LinearGradient(
+                          gradient: LinearGradient(
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                             colors: [
@@ -131,10 +137,10 @@ class _FarmProfilePageState extends State<FarmProfilePage> {
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      const Icon(Icons.verified_rounded, size: 12, color: kSmartPrimary),
+                                      Icon(Icons.verified_rounded, size: 12, color: kSmartPrimary),
                                       const SizedBox(width: 4),
                                       Text(
-                                        "Verified",
+                                        S.t('verified'),
                                         style: GoogleFonts.josefinSans(
                                           fontSize: 10,
                                           fontWeight: FontWeight.w600,
@@ -148,7 +154,7 @@ class _FarmProfilePageState extends State<FarmProfilePage> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              "${_state.orchardName} • ${_state.formatArea(_state.acreage)}",
+                              "${S.name(_state.orchardName)} • ${_state.formatArea(_state.acreage)}",
                               style: GoogleFonts.josefinSans(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w500,
@@ -167,7 +173,7 @@ class _FarmProfilePageState extends State<FarmProfilePage> {
                 if (_state.showSoilSensorsOnFarm) ...[
                   // Soil & Climate Telemetry
                   Text(
-                    "Live Climate & Orchard Telemetry",
+                    S.t('live_telemetry'),
                     style: GoogleFonts.josefinSans(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
@@ -180,18 +186,18 @@ class _FarmProfilePageState extends State<FarmProfilePage> {
                     children: [
                       Expanded(
                         child: _buildSensorTile(
-                          "Air Humidity",
+                          S.t('air_humidity'),
                           "${_state.weather.humidity}%",
-                          _state.weather.humidity > 75 ? "High" : "Optimal",
+                          _state.weather.humidity > 75 ? S.pick("High", "जास्त") : S.pick("Optimal", "योग्य"),
                           kFreshEmerald,
                         ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: _buildSensorTile(
-                          "Wind Speed",
+                          S.t('wind_speed'),
                           "${_state.weather.windKmh.round()} km/h",
-                          _state.weather.windKmh > 25 ? "Breezy" : "Calm",
+                          _state.weather.windKmh > 25 ? S.pick("Breezy", "जोराचा") : S.pick("Calm", "शांत"),
                           kFreshAmber,
                         ),
                       ),
@@ -202,18 +208,18 @@ class _FarmProfilePageState extends State<FarmProfilePage> {
                     children: [
                       Expanded(
                         child: _buildSensorTile(
-                          "Air Temp",
+                          S.t('air_temp'),
                           _state.formatTemp(_state.weather.tempC),
-                          "Feels ${_state.formatTemp(_state.weather.apparentTempC)}",
+                          "${S.t('feels')} ${_state.formatTemp(_state.weather.apparentTempC)}",
                           kFreshAquaDark,
                         ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: _buildSensorTile(
-                          "Precipitation",
+                          S.t('precipitation'),
                           "${_state.weather.precipitationMm.toStringAsFixed(1)} mm",
-                          "${_state.weather.rainChance}% chance",
+                          "${_state.weather.rainChance}% ${S.pick('chance', 'शक्यता')}",
                           kFreshEmeraldDark,
                         ),
                       ),
@@ -222,67 +228,57 @@ class _FarmProfilePageState extends State<FarmProfilePage> {
                   const SizedBox(height: 20),
                 ],
 
-                // Drip Irrigation Status
+                // Yield & Expense Logs Card
                 SkeuoCard(
                   padding: const EdgeInsets.all(18),
                   borderRadius: 18,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const YieldExpensesPage()),
+                    );
+                  },
+                  child: Row(
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              "Smart Drip System",
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: kSmartSuccessSoft,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.receipt_long_rounded,
+                          color: kSmartSuccess,
+                          size: 22,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              S.t('yield_expense_logs'),
                               style: GoogleFonts.josefinSans(
-                                fontSize: 16,
+                                fontSize: 15.5,
                                 fontWeight: FontWeight.w700,
                                 color: kTextPrimary,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: kSmartSuccess.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: kSmartSuccess),
-                            ),
-                            child: Text(
-                              "ONLINE",
+                            const SizedBox(height: 3),
+                            Text(
+                              "${_state.totalYieldKg.round()} ${S.t('kg_yield')} • ₹${_state.totalExpensesInr.round()} ${S.t('spent')}",
                               style: GoogleFonts.josefinSans(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: kSmartSuccess,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                color: kTextSecondary,
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      InkWell(
-                        borderRadius: BorderRadius.circular(10),
-                        onTap: () => _state.toggleSectorA(),
-                        child: _buildDripRow(
-                          "Sector A (Trees 1 - 400)",
-                          _state.sectorAActive ? "Drip Active • 42 mins left" : "Paused • Tap to resume",
-                          _state.sectorAActive,
+                          ],
                         ),
                       ),
-                      Divider(color: kDivider, height: 18),
-                      InkWell(
-                        borderRadius: BorderRadius.circular(10),
-                        onTap: () => _state.toggleSectorB(),
-                        child: _buildDripRow(
-                          "Sector B (Young Saplings)",
-                          _state.sectorBActive ? "Drip Active • 25 mins left" : "Standby • Next at 04:30 PM",
-                          _state.sectorBActive,
-                        ),
-                      ),
+                      Icon(Icons.chevron_right_rounded, color: kPrimary),
                     ],
                   ),
                 ),
@@ -297,6 +293,7 @@ class _FarmProfilePageState extends State<FarmProfilePage> {
                     children: [
                       ListTile(
                         onTap: () {
+                          AppHaptics.tap();
                           Navigator.push(
                             context,
                             MaterialPageRoute(builder: (_) => const SettingsPage()),
@@ -310,13 +307,16 @@ class _FarmProfilePageState extends State<FarmProfilePage> {
                           ),
                           child: Icon(Icons.tune_rounded, color: kPrimary, size: 20),
                         ),
-                        title: Text("App Settings", style: GoogleFonts.josefinSans(fontSize: 14, color: kTextPrimary, fontWeight: FontWeight.w700)),
-                        subtitle: Text("Profile, Units, Live Sync & History", style: GoogleFonts.josefinSans(fontSize: 11.5, color: kTextSecondary)),
+                        title: Text(S.t('app_settings'), style: GoogleFonts.josefinSans(fontSize: 14, color: kTextPrimary, fontWeight: FontWeight.w700)),
+                        subtitle: Text(S.pick("Profile, Units, Live Sync & History", "प्रोफाइल, एकके, थेट सिंक आणि इतिहास"), style: GoogleFonts.josefinSans(fontSize: 11.5, color: kTextSecondary)),
                         trailing: Icon(Icons.chevron_right_rounded, color: kPrimary),
                       ),
                       Divider(color: kDivider, height: 1),
                       ListTile(
-                        onTap: () => _state.toggleLanguage(),
+                        onTap: () {
+                          AppHaptics.select();
+                          _state.toggleLanguage();
+                        },
                         leading: Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
@@ -325,7 +325,7 @@ class _FarmProfilePageState extends State<FarmProfilePage> {
                           ),
                           child: Icon(Icons.language_rounded, color: kPrimary, size: 20),
                         ),
-                        title: Text("Language", style: GoogleFonts.josefinSans(fontSize: 14, color: kTextPrimary, fontWeight: FontWeight.w700)),
+                        title: Text(S.t('language'), style: GoogleFonts.josefinSans(fontSize: 14, color: kTextPrimary, fontWeight: FontWeight.w700)),
                         trailing: Text(
                           _state.isMarathi ? "मराठी (English)" : "English (मराठी)",
                           style: GoogleFonts.josefinSans(fontSize: 12, color: kTextSecondary, fontWeight: FontWeight.w600),
@@ -333,7 +333,10 @@ class _FarmProfilePageState extends State<FarmProfilePage> {
                       ),
                       Divider(color: kDivider, height: 1),
                       ListTile(
-                        onTap: () => _state.toggleAlerts(!_state.alertsEnabled),
+                        onTap: () {
+                          AppHaptics.select();
+                          _state.toggleAlerts(!_state.alertsEnabled);
+                        },
                         leading: Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
@@ -342,7 +345,7 @@ class _FarmProfilePageState extends State<FarmProfilePage> {
                           ),
                           child: Icon(Icons.notifications_none_rounded, color: kPrimary, size: 20),
                         ),
-                        title: Text("Alerts", style: GoogleFonts.josefinSans(fontSize: 14, color: kTextPrimary, fontWeight: FontWeight.w700)),
+                        title: Text(S.t('alerts'), style: GoogleFonts.josefinSans(fontSize: 14, color: kTextPrimary, fontWeight: FontWeight.w700)),
                         trailing: Icon(
                           _state.alertsEnabled ? Icons.toggle_on_rounded : Icons.toggle_off_rounded,
                           color: _state.alertsEnabled ? kPrimary : kTextHint,
@@ -352,6 +355,7 @@ class _FarmProfilePageState extends State<FarmProfilePage> {
                       Divider(color: kDivider, height: 1),
                       ListTile(
                         onTap: () {
+                          AppHaptics.tap();
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               backgroundColor: kSmartSurface,
@@ -375,7 +379,7 @@ class _FarmProfilePageState extends State<FarmProfilePage> {
                           ),
                           child: const Icon(Icons.headset_mic_outlined, color: Color(0xFFD97706), size: 20),
                         ),
-                        title: Text("Agronomist Helpline", style: GoogleFonts.josefinSans(fontSize: 14, color: kTextPrimary, fontWeight: FontWeight.w700)),
+                        title: Text(S.t('helpline'), style: GoogleFonts.josefinSans(fontSize: 14, color: kTextPrimary, fontWeight: FontWeight.w700)),
                         trailing: Text("1800-ANVX", style: GoogleFonts.josefinSans(fontSize: 12, color: const Color(0xFFD97706), fontWeight: FontWeight.w700)),
                       ),
                       Divider(color: kDivider, height: 1),
@@ -387,7 +391,7 @@ class _FarmProfilePageState extends State<FarmProfilePage> {
                             color: kSmartPrimarySoft,
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Icon(Icons.eco_rounded, color: kSmartPrimary, size: 20),
+                          child: Icon(Icons.eco_rounded, color: kSmartPrimary, size: 20),
                         ),
                         title: RichText(
                           text: TextSpan(
@@ -419,14 +423,14 @@ class _FarmProfilePageState extends State<FarmProfilePage> {
                             ],
                           ),
                         ),
-                        subtitle: Text("All AI Crop Models Online", style: GoogleFonts.josefinSans(fontSize: 11, color: kSmartSuccess, fontWeight: FontWeight.w600)),
+                        subtitle: Text(S.pick("All AI Crop Models Online", "सर्व AI पीक मॉडेल्स ऑनलाइन"), style: GoogleFonts.josefinSans(fontSize: 11, color: kSmartSuccess, fontWeight: FontWeight.w600)),
                         trailing: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
                             color: kSmartPrimary.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: Text("Active", style: GoogleFonts.josefinSans(fontSize: 11, fontWeight: FontWeight.w700, color: kSmartPrimary)),
+                          child: Text(S.pick("Active", "सक्रिय"), style: GoogleFonts.josefinSans(fontSize: 11, fontWeight: FontWeight.w700, color: kSmartPrimary)),
                         ),
                       ),
                     ],
@@ -497,59 +501,6 @@ class _FarmProfilePageState extends State<FarmProfilePage> {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildDripRow(String title, String subtitle, bool isActive) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.josefinSans(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: kTextPrimary,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.josefinSans(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: isActive ? kPrimary : kTextHint,
-                ),
-              ),
-              ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: isActive ? kSmartSuccess : const Color(0xFFCBD5E1),
-            boxShadow: isActive
-                ? [
-                    BoxShadow(
-                      color: kSmartSuccess.withValues(alpha: 0.6),
-                      blurRadius: 6,
-                    )
-                  ]
-                : [],
-          ),
-        ),
-      ],
     );
   }
 }

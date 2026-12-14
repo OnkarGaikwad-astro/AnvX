@@ -31,6 +31,7 @@ class MainApp extends StatelessWidget {
       builder: (context, _) {
         final isDark = AppState.instance.isDarkMode;
         isDarkTheme = isDark;
+        activeThemeId = AppState.instance.colorThemeId;
         SystemChrome.setSystemUIOverlayStyle(
           SystemUiOverlayStyle(
             statusBarColor: Colors.transparent,

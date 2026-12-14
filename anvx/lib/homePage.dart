@@ -1,8 +1,10 @@
 import 'package:anvx/ScanFruitPage.dart';
-import 'package:anvx/farmProfilePage.dart';
 import 'package:anvx/notesPage.dart';
+import 'package:anvx/schedulePage.dart';
 import 'package:anvx/services/app_state.dart';
+import 'package:anvx/tools/app_strings.dart';
 import 'package:anvx/tools/colorTheme.dart';
+import 'package:anvx/tools/haptics.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -71,13 +73,7 @@ class _HomepageState extends State<Homepage> {
                 const SizedBox(height: 14),
               ],
 
-              // 4. Optional Drip Irrigation Card (toggled in Settings)
-              if (_state.showDripOnHome) ...[
-                _buildDripCard(),
-                const SizedBox(height: 14),
-              ],
-
-              // 5. Scan Pomegranate Card
+              // 4. Scan Pomegranate Card
               if (_state.showScanOnHome) ...[
                 _buildScanCard(),
                 const SizedBox(height: 14),
@@ -86,8 +82,12 @@ class _HomepageState extends State<Homepage> {
               // 6. Overview 2x2 Grid
               if (_state.showOverviewOnHome) ...[
                 _buildQuickActions(),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
               ],
+
+              // 6b. Yield & Expense Logs Summary Card
+              _buildYieldExpensesCard(),
+              const SizedBox(height: 16),
 
               // 7. Today's Tasks
               if (_state.showScheduleOnHome) ...[
@@ -118,7 +118,7 @@ class _HomepageState extends State<Homepage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                _state.isMarathi ? "नमस्कार, ${_state.farmerName}" : "Hello, ${_state.farmerName}",
+                "${S.t('hello')}, ${_state.farmerName}",
                 style: GoogleFonts.josefinSans(
                   fontSize: 19,
                   fontWeight: FontWeight.w600,
@@ -135,7 +135,7 @@ class _HomepageState extends State<Homepage> {
                   const SizedBox(width: 4),
                   Expanded(
                     child: Text(
-                      "${_state.cropVariety} • ${_state.locationName}",
+                      "${S.data(_state.cropVariety)} • ${S.data(_state.locationName)}",
                       style: GoogleFonts.josefinSans(
                         fontSize: 12,
                         fontWeight: FontWeight.w400,
@@ -169,7 +169,10 @@ class _HomepageState extends State<Homepage> {
     return SkeuoCard(
       padding: const EdgeInsets.all(16),
       borderRadius: 16,
-      onTap: () => _state.fetchLiveWeather(),
+      onTap: () {
+        AppHaptics.tap();
+        _state.fetchLiveWeather();
+      },
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -181,7 +184,7 @@ class _HomepageState extends State<Homepage> {
                   children: [
                     Flexible(
                       child: Text(
-                        "WEATHER • ${_state.locationName.toUpperCase()}",
+                        "${S.t('weather')} • ${S.mr ? S.data(_state.locationName) : _state.locationName.toUpperCase()}",
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.josefinSans(
@@ -201,8 +204,8 @@ class _HomepageState extends State<Homepage> {
                       ),
                       child: Text(
                         _state.weatherLoading
-                            ? "SYNCING"
-                            : (w.isLive ? "LIVE" : "CACHED"),
+                            ? S.t('syncing')
+                            : (w.isLive ? S.t('live_caps') : S.t('cached_caps')),
                         style: GoogleFonts.josefinSans(
                           fontSize: 9.5,
                           fontWeight: FontWeight.w600,
@@ -228,7 +231,7 @@ class _HomepageState extends State<Homepage> {
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
-                        w.condition,
+                        S.data(w.condition),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.josefinSans(
@@ -242,7 +245,7 @@ class _HomepageState extends State<Homepage> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  "Feels ${_state.formatTemp(w.apparentTempC)}  •  Humidity ${w.humidity}%  •  Wind ${w.windKmh.round()} km/h",
+                  "${S.t('feels')} ${_state.formatTemp(w.apparentTempC)}  •  ${S.t('humidity')} ${w.humidity}%  •  ${S.t('wind')} ${w.windKmh.round()} ${S.pick('km/h', 'किमी/तास')}",
                   style: GoogleFonts.josefinSans(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w400,
@@ -253,7 +256,7 @@ class _HomepageState extends State<Homepage> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  "Precip ${w.precipitationMm.toStringAsFixed(1)} mm  •  Rain ${w.rainChance}%",
+                  "${S.t('precipitation')} ${w.precipitationMm.toStringAsFixed(1)} mm  •  ${S.t('rain_chance')} ${w.rainChance}%",
                   style: GoogleFonts.josefinSans(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w400,
@@ -314,7 +317,7 @@ class _HomepageState extends State<Homepage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      "Scan Pomegranate",
+                      S.t('scan_pomegranate'),
                       style: GoogleFonts.josefinSans(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
@@ -325,7 +328,7 @@ class _HomepageState extends State<Homepage> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      "Instant fruit disease inspection",
+                      S.t('scan_subtitle'),
                       style: GoogleFonts.josefinSans(
                         fontSize: 12,
                         fontWeight: FontWeight.w400,
@@ -374,7 +377,7 @@ class _HomepageState extends State<Homepage> {
                   const Icon(Icons.camera_alt_rounded, size: 17, color: Colors.white),
                   const SizedBox(width: 8),
                   Text(
-                    "Scan Fruit Now",
+                    S.t('start_scan'),
                     style: GoogleFonts.josefinSans(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
@@ -395,7 +398,7 @@ class _HomepageState extends State<Homepage> {
     final totalTasks = _state.todayTasks.length;
     final topMandi = _state.mandiPrices.isNotEmpty ? _state.mandiPrices.first : null;
     final mandiValue = topMandi != null ? _state.formatRate(topMandi.modalPerKg) : _state.formatRate(145);
-    final mandiBadge = topMandi != null ? "${topMandi.commodity} • ${topMandi.market}" : "Tap for rates";
+    final mandiBadge = topMandi != null ? "${S.data(topMandi.commodity)} • ${S.data(topMandi.market)}" : S.t('tap_for_rates');
 
     return Column(
       children: [
@@ -403,7 +406,7 @@ class _HomepageState extends State<Homepage> {
           children: [
             Expanded(
               child: _buildOverviewStyleCard(
-                title: "Mandi Rate",
+                title: S.t('mandi_rate'),
                 value: mandiValue,
                 badgeText: mandiBadge,
                 icon: Icons.storefront_rounded,
@@ -411,65 +414,112 @@ class _HomepageState extends State<Homepage> {
                 iconBg: kSunAmber.withValues(alpha: 0.16),
                 badgeColor: kSmartSuccess,
                 badgeIcon: Icons.trending_up_rounded,
-                onTap: () => widget.onNavigateTab?.call(1),
+                onTap: () {
+        AppHaptics.select();
+        widget.onNavigateTab?.call(1);
+      },
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: _buildOverviewStyleCard(
-                title: "Schedule",
-                value: "$pendingTasks left",
-                badgeText: "$totalTasks tasks today",
+                title: S.t('schedule'),
+                value: "$pendingTasks ${S.t('left')}",
+                badgeText: "$totalTasks ${S.t('tasks_today')}",
                 icon: Icons.calendar_today_rounded,
                 iconColor: kPrimary,
                 iconBg: kSmartPrimarySoft,
                 badgeColor: kSmartPrimary,
                 badgeIcon: Icons.schedule_rounded,
-                onTap: () => widget.onNavigateTab?.call(3),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _buildOverviewStyleCard(
-                title: "Drip System",
-                value: _state.sectorAActive ? "Active" : "Standby",
-                badgeText: _state.sectorAActive ? "Sector A running" : "Tap to manage",
-                icon: Icons.water_drop_rounded,
-                iconColor: _state.sectorAActive ? kSmartSuccess : kTextSecondary,
-                iconBg: _state.sectorAActive ? kSmartSuccessSoft : kSmartSurface2,
-                badgeColor: _state.sectorAActive ? kSmartSuccess : kTextSecondary,
-                badgeIcon: Icons.sensors_rounded,
                 onTap: () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(
-                      builder: (_) => FarmProfilePage(username: widget.username),
-                    ),
+                    MaterialPageRoute(builder: (_) => const SchedulePage()),
                   );
                 },
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _buildOverviewStyleCard(
-                title: "Crop Scans",
-                value: "${_state.scanHistory.length} saved",
-                badgeText: "AI diagnosis",
-                icon: Icons.document_scanner_rounded,
-                iconColor: kSmartSecondary,
-                iconBg: kSmartSecondarySoft,
-                badgeColor: kSmartSecondary,
-                badgeIcon: Icons.biotech_rounded,
-                onTap: () => widget.onNavigateTab?.call(2),
               ),
             ),
           ],
         ),
       ],
+    );
+  }
+
+  Widget _buildYieldExpensesCard() {
+    final net = _state.netYieldProfitInr;
+    final isProfit = net >= 0;
+    return SkeuoCard(
+      padding: const EdgeInsets.all(16),
+      borderRadius: 16,
+      onTap: () => widget.onNavigateTab?.call(4),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: isProfit ? kSmartSuccessSoft : kSmartDangerSoft,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              Icons.receipt_long_rounded,
+              color: isProfit ? kSmartSuccess : kSmartDanger,
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  S.t('yield_expense_logs'),
+                  style: GoogleFonts.josefinSans(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: kTextPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  "${_state.totalYieldKg.round()} ${S.t('kg_yield')} • ₹${_state.totalExpensesInr.round()} ${S.t('spent')}",
+                  style: GoogleFonts.josefinSans(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: kTextSecondary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                "${isProfit ? '+' : '-'}₹${net.abs().round()}",
+                style: GoogleFonts.josefinSans(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w800,
+                  color: isProfit ? kSmartSuccess : kSmartDanger,
+                ),
+              ),
+              Text(
+                S.t('net'),
+                style: GoogleFonts.josefinSans(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: kTextHint,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(width: 4),
+          Icon(Icons.chevron_right_rounded, color: kPrimary, size: 20),
+        ],
+      ),
     );
   }
 
@@ -567,7 +617,7 @@ class _HomepageState extends State<Homepage> {
             children: [
               Expanded(
                 child: Text(
-                  "Today's Schedule",
+                  S.t('todays_tasks'),
                   style: GoogleFonts.josefinSans(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
@@ -579,9 +629,15 @@ class _HomepageState extends State<Homepage> {
               ),
               const SizedBox(width: 8),
               GestureDetector(
-                onTap: () => widget.onNavigateTab?.call(3),
+                onTap: () {
+                  AppHaptics.tap();
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const SchedulePage()),
+                  );
+                },
                 child: Text(
-                  "View All",
+                  S.t('view_all'),
                   style: GoogleFonts.josefinSans(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -607,7 +663,10 @@ class _HomepageState extends State<Homepage> {
 
               return GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: () => _state.toggleTask(_state.todayDayKey, index),
+                onTap: () {
+                  AppHaptics.select();
+                  _state.toggleTask(_state.todayDayKey, index);
+                },
                 child: Row(
                   children: [
                     // SmartSpend Ocean Steel checkbox
@@ -705,7 +764,7 @@ class _HomepageState extends State<Homepage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    "Add Important Note",
+                    S.pick("Add Important Note", "महत्त्वाची नोंद जोडा"),
                     style: GoogleFonts.josefinSans(
                       fontSize: 18,
                       fontWeight: FontWeight.w600,
@@ -721,7 +780,7 @@ class _HomepageState extends State<Homepage> {
                       fontWeight: FontWeight.w400,
                     ),
                     decoration: InputDecoration(
-                      hintText: "Write orchard note, spray reminder, or buyer contact...",
+                      hintText: S.pick("Write orchard note, spray reminder, or buyer contact...", "बागेची नोंद, फवारणी आठवण किंवा व्यापारी संपर्क लिहा..."),
                       hintStyle: GoogleFonts.josefinSans(color: kTextHint, fontSize: 13),
                       filled: true,
                       fillColor: kSmartSurface2,
@@ -737,10 +796,13 @@ class _HomepageState extends State<Homepage> {
                       Checkbox(
                         value: isPinned,
                         activeColor: kSmartPrimary,
-                        onChanged: (v) => setModalState(() => isPinned = v ?? true),
+                        onChanged: (v) {
+                          AppHaptics.select();
+                          setModalState(() => isPinned = v ?? true);
+                        },
                       ),
                       Text(
-                        "Pin as Important",
+                        S.pick("Pin as Important", "महत्त्वाचे म्हणून पिन करा"),
                         style: GoogleFonts.josefinSans(
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
@@ -764,7 +826,7 @@ class _HomepageState extends State<Homepage> {
                       padding: const EdgeInsets.symmetric(vertical: 13),
                       child: Center(
                         child: Text(
-                          "Save Note",
+                          S.pick("Save Note", "नोंद जतन करा"),
                           style: GoogleFonts.josefinSans(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
@@ -795,7 +857,7 @@ class _HomepageState extends State<Homepage> {
             children: [
               Expanded(
                 child: Text(
-                  "Important Notes",
+                  S.t('important_notes'),
                   style: GoogleFonts.josefinSans(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
@@ -813,7 +875,7 @@ class _HomepageState extends State<Homepage> {
                   );
                 },
                 child: Text(
-                  "View All",
+                  S.t('view_all'),
                   style: GoogleFonts.josefinSans(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
@@ -823,7 +885,10 @@ class _HomepageState extends State<Homepage> {
               ),
               const SizedBox(width: 10),
               GestureDetector(
-                onTap: _showAddNoteSheet,
+                onTap: () {
+                  AppHaptics.tap();
+                  _showAddNoteSheet();
+                },
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                   decoration: BoxDecoration(
@@ -833,10 +898,10 @@ class _HomepageState extends State<Homepage> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.add_rounded, size: 14, color: kSmartPrimary),
+                      Icon(Icons.add_rounded, size: 14, color: kSmartPrimary),
                       const SizedBox(width: 3),
                       Text(
-                        "Add",
+                        S.t('add'),
                         style: GoogleFonts.josefinSans(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
@@ -852,7 +917,7 @@ class _HomepageState extends State<Homepage> {
           const SizedBox(height: 10),
           if (notes.isEmpty)
             Text(
-              "No notes yet. Tap + Add to save important orchard reminders.",
+              S.t('no_notes_home'),
               style: GoogleFonts.josefinSans(
                 fontSize: 12,
                 fontWeight: FontWeight.w400,
@@ -870,7 +935,10 @@ class _HomepageState extends State<Homepage> {
                 final accentColor = note.isPinned ? const Color(0xFFD97706) : kSmartPrimary;
                 return GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: () => _showNoteDetailDialog(note),
+                  onTap: () {
+                    AppHaptics.tap();
+                    _showNoteDetailDialog(note);
+                  },
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     decoration: BoxDecoration(
@@ -925,7 +993,10 @@ class _HomepageState extends State<Homepage> {
                         ),
                         const SizedBox(width: 6),
                         GestureDetector(
-                          onTap: () => _state.toggleNotePin(note.id),
+                          onTap: () {
+                            AppHaptics.select();
+                            _state.toggleNotePin(note.id);
+                          },
                           child: Padding(
                             padding: const EdgeInsets.all(4),
                             child: Icon(
@@ -936,7 +1007,10 @@ class _HomepageState extends State<Homepage> {
                           ),
                         ),
                         GestureDetector(
-                          onTap: () => _state.deleteNote(note.id),
+                          onTap: () {
+                            AppHaptics.medium();
+                            _state.deleteNote(note.id);
+                          },
                           child: Padding(
                             padding: const EdgeInsets.all(4),
                             child: Icon(
@@ -1016,7 +1090,7 @@ class _HomepageState extends State<Homepage> {
               ),
               const SizedBox(height: 12),
               Text(
-                "Saved $dateStr",
+                "${S.pick('Saved', 'जतन')} $dateStr",
                 style: GoogleFonts.josefinSans(
                   fontSize: 11.5,
                   color: kTextSecondary,
@@ -1032,7 +1106,7 @@ class _HomepageState extends State<Homepage> {
               Navigator.pop(ctx);
             },
             child: Text(
-              "Delete",
+              S.t('delete'),
               style: GoogleFonts.josefinSans(
                 color: kSmartDanger,
                 fontWeight: FontWeight.w600,
@@ -1048,125 +1122,7 @@ class _HomepageState extends State<Homepage> {
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
-            child: Text("Close", style: GoogleFonts.josefinSans()),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDripCard() {
-    return SkeuoCard(
-      padding: const EdgeInsets.all(16),
-      borderRadius: 16,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                "Smart Drip System",
-                style: GoogleFonts.josefinSans(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: kTextPrimary,
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: kSmartSuccessSoft,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  "ONLINE",
-                  style: GoogleFonts.josefinSans(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    color: kSmartSuccess,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: () => _state.toggleSectorA(),
-            child: Row(
-              children: [
-                const Icon(Icons.water_drop_outlined, size: 17, color: kSmartPrimary),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "Sector A (Trees 1 - 400)",
-                        style: GoogleFonts.josefinSans(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: kTextPrimary,
-                        ),
-                      ),
-                      Text(
-                        _state.sectorAActive ? "Active • Tap to pause" : "Standby • Tap to start",
-                        style: GoogleFonts.josefinSans(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w400,
-                          color: kTextSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(
-                  _state.sectorAActive ? Icons.toggle_on_rounded : Icons.toggle_off_rounded,
-                  color: _state.sectorAActive ? kSmartSuccess : kTextHint,
-                  size: 32,
-                ),
-              ],
-            ),
-          ),
-          Divider(color: kDivider, height: 14),
-          InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: () => _state.toggleSectorB(),
-            child: Row(
-              children: [
-                const Icon(Icons.water_drop_outlined, size: 17, color: kSmartSecondary),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "Sector B (Young Saplings)",
-                        style: GoogleFonts.josefinSans(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: kTextPrimary,
-                        ),
-                      ),
-                      Text(
-                        _state.sectorBActive ? "Active • Tap to pause" : "Standby • Tap to start",
-                        style: GoogleFonts.josefinSans(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w400,
-                          color: kTextSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(
-                  _state.sectorBActive ? Icons.toggle_on_rounded : Icons.toggle_off_rounded,
-                  color: _state.sectorBActive ? kSmartSuccess : kTextHint,
-                  size: 32,
-                ),
-              ],
-            ),
+            child: Text(S.pick("Close", "बंद करा"), style: GoogleFonts.josefinSans()),
           ),
         ],
       ),
@@ -1181,7 +1137,10 @@ class _HomepageState extends State<Homepage> {
     return SkeuoCard(
       padding: const EdgeInsets.all(16),
       borderRadius: 16,
-      onTap: () => widget.onNavigateTab?.call(1),
+      onTap: () {
+        AppHaptics.select();
+        widget.onNavigateTab?.call(1);
+      },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1191,7 +1150,7 @@ class _HomepageState extends State<Homepage> {
               Row(
                 children: [
                   Text(
-                    "Mandi Rates",
+                    S.t('market_rates'),
                     style: GoogleFonts.josefinSans(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
@@ -1207,7 +1166,7 @@ class _HomepageState extends State<Homepage> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        "GOV.IN",
+                        S.pick("GOV.IN", "शासकीय दर"),
                         style: GoogleFonts.josefinSans(
                           fontSize: 9.5,
                           fontWeight: FontWeight.w600,
@@ -1227,20 +1186,20 @@ class _HomepageState extends State<Homepage> {
               if (first != null)
                 Expanded(
                   child: _buildMiniMarketItem(
-                    crop: "${first.commodity} (${first.variety})",
-                    mandi: first.market,
+                    crop: "${S.data(first.commodity)} (${S.data(first.variety)})",
+                    mandi: S.data(first.market),
                     price: _state.formatRate(first.modalPerKg),
-                    range: "₹${first.minPerKg}-${first.maxPerKg}/kg",
+                    range: "₹${first.minPerKg}-${first.maxPerKg}/${S.pick('kg', 'किलो')}",
                   ),
                 ),
               if (second != null) ...[
                 Container(width: 1.0, height: 38, color: kDivider),
                 Expanded(
                   child: _buildMiniMarketItem(
-                    crop: "${second.commodity} (${second.variety})",
-                    mandi: second.market,
+                    crop: "${S.data(second.commodity)} (${S.data(second.variety)})",
+                    mandi: S.data(second.market),
                     price: _state.formatRate(second.modalPerKg),
-                    range: "₹${second.minPerKg}-${second.maxPerKg}/kg",
+                    range: "₹${second.minPerKg}-${second.maxPerKg}/${S.pick('kg', 'किलो')}",
                   ),
                 ),
               ],

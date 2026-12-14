@@ -1,3 +1,4 @@
+import 'package:anvx/tools/haptics.dart';
 import 'package:flutter/material.dart';
 
 // ── SmartSpend-flutter Design System ──────────────────────────────────────
@@ -20,49 +21,223 @@ import 'package:flutter/material.dart';
 // • Text Main:        #2A4B61 (Deep Marine Navy)
 // • Text Muted:       #5C7F9B (Muted Steel Slate)
 
+class AppColorTheme {
+  final String id;
+  final String name;
+  final String subtitle;
+  final Color primary;
+  final Color darkPrimary;
+  final Color secondary;
+  final Color accent;
+  final Color lightBg;
+  final Color lightSurface;
+  final Color lightSurface2;
+  final Color lightBorder;
+  final Color lightTextMain;
+  final Color lightTextMuted;
+  final Color darkBg;
+  final Color darkSurface;
+  final Color darkSurface2;
+  final Color darkBorder;
+
+  const AppColorTheme({
+    required this.id,
+    required this.name,
+    required this.subtitle,
+    required this.primary,
+    required this.darkPrimary,
+    required this.secondary,
+    required this.accent,
+    required this.lightBg,
+    required this.lightSurface,
+    required this.lightSurface2,
+    required this.lightBorder,
+    required this.lightTextMain,
+    required this.lightTextMuted,
+    required this.darkBg,
+    required this.darkSurface,
+    required this.darkSurface2,
+    required this.darkBorder,
+  });
+}
+
+const List<AppColorTheme> kAppColorThemes = [
+  AppColorTheme(
+    id: 'ocean',
+    name: 'Glacial Ocean',
+    subtitle: 'Default steel-blue slate',
+    primary: Color(0xFF447A9C),
+    darkPrimary: Color(0xFF7DA4BF),
+    secondary: Color(0xFF7DA2C8),
+    accent: Color(0xFF8DBEDE),
+    lightBg: Color(0xFFF0F3EC),
+    lightSurface: Color(0xFFD2E1E9),
+    lightSurface2: Color(0xFFC0D3DF),
+    lightBorder: Color(0xFFBCCDD8),
+    lightTextMain: Color(0xFF2A4B61),
+    lightTextMuted: Color(0xFF5C7F9B),
+    darkBg: Color(0xFF000000),
+    darkSurface: Color(0xFF0B0F14),
+    darkSurface2: Color(0xFF141A22),
+    darkBorder: Color(0xFF222B36),
+  ),
+  AppColorTheme(
+    id: 'emerald_forest',
+    name: 'Emerald Dew',
+    subtitle: 'Eucalyptus & deep pine',
+    primary: Color(0xFF3E8E7E),
+    darkPrimary: Color(0xFF7AA899),
+    secondary: Color(0xFF285950),
+    accent: Color(0xFFA9CDB8),
+    lightBg: Color(0xFFE4EEEA),
+    lightSurface: Color(0xFFC5DDD0),
+    lightSurface2: Color(0xFFA9CDB8),
+    lightBorder: Color(0xFF96B9A6),
+    lightTextMain: Color(0xFF123B36),
+    lightTextMuted: Color(0xFF35635B),
+    darkBg: Color(0xFF0B1C19),
+    darkSurface: Color(0xFF122C28),
+    darkSurface2: Color(0xFF1A3D37),
+    darkBorder: Color(0xFF28554E),
+  ),
+  AppColorTheme(
+    id: 'orchard_harvest',
+    name: 'Ruby Harvest',
+    subtitle: 'Muted sage, oat & crimson',
+    primary: Color(0xFFB34747),
+    darkPrimary: Color(0xFFC27A7A),
+    secondary: Color(0xFF5C2323),
+    accent: Color(0xFFB7DABB),
+    lightBg: Color(0xFFC9DFCB),
+    lightSurface: Color(0xFFEBF0D3),
+    lightSurface2: Color(0xFFD7E2BE),
+    lightBorder: Color(0xFFAEC5AE),
+    lightTextMain: Color(0xFF421616),
+    lightTextMuted: Color(0xFF6E3B3B),
+    darkBg: Color(0xFF190C0C),
+    darkSurface: Color(0xFF271313),
+    darkSurface2: Color(0xFF381C1C),
+    darkBorder: Color(0xFF522A2A),
+  ),
+  AppColorTheme(
+    id: 'coastal_coral',
+    name: 'Coastal Coral',
+    subtitle: 'Slate teal & soft terracotta',
+    primary: Color(0xFF194350),
+    darkPrimary: Color(0xFFC98B86),
+    secondary: Color(0xFFD97D77),
+    accent: Color(0xFF9DBEB8),
+    lightBg: Color(0xFFB7CECA),
+    lightSurface: Color(0xFFF0DDD6),
+    lightSurface2: Color(0xFFE3C6BC),
+    lightBorder: Color(0xFF9AB4AF),
+    lightTextMain: Color(0xFF194350),
+    lightTextMuted: Color(0xFF3B626E),
+    darkBg: Color(0xFF0E2127),
+    darkSurface: Color(0xFF16323B),
+    darkSurface2: Color(0xFF1F4551),
+    darkBorder: Color(0xFF2F5E6D),
+  ),
+  AppColorTheme(
+    id: 'desert_wheat',
+    name: 'Desert Wheat',
+    subtitle: 'Warm parchment, ochre & slate',
+    primary: Color(0xFFB07243),
+    darkPrimary: Color(0xFFC49A76),
+    secondary: Color(0xFF729AA7),
+    accent: Color(0xFF86B0BD),
+    lightBg: Color(0xFFF3E6D4),
+    lightSurface: Color(0xFFE3D8CA),
+    lightSurface2: Color(0xFFC8D3D6),
+    lightBorder: Color(0xFFC2B7A8),
+    lightTextMain: Color(0xFF3D291C),
+    lightTextMuted: Color(0xFF665143),
+    darkBg: Color(0xFF16120F),
+    darkSurface: Color(0xFF231D18),
+    darkSurface2: Color(0xFF302821),
+    darkBorder: Color(0xFF45392F),
+  ),
+  AppColorTheme(
+    id: 'warm_terracotta',
+    name: 'Warm Clay',
+    subtitle: 'Stone, alabaster & clay',
+    primary: Color(0xFFA66C50),
+    darkPrimary: Color(0xFFBA8C74),
+    secondary: Color(0xFF4A4947),
+    accent: Color(0xFFD8D2C2),
+    lightBg: Color(0xFFE0DBD0),
+    lightSurface: Color(0xFFF6F2E9),
+    lightSurface2: Color(0xFFD2CCBE),
+    lightBorder: Color(0xFFBEB7A6),
+    lightTextMain: Color(0xFF3E3D3B),
+    lightTextMuted: Color(0xFF68625C),
+    darkBg: Color(0xFF191817),
+    darkSurface: Color(0xFF262523),
+    darkSurface2: Color(0xFF34322F),
+    darkBorder: Color(0xFF4A4743),
+  ),
+  AppColorTheme(
+    id: 'sage_mist',
+    name: 'Sage Mist',
+    subtitle: 'Oat, eucalyptus & slate',
+    primary: Color(0xFF688385),
+    darkPrimary: Color(0xFF8FA899),
+    secondary: Color(0xFF83A38E),
+    accent: Color(0xFFB4CFB0),
+    lightBg: Color(0xFFE5E3C9),
+    lightSurface: Color(0xFFC8D7C1),
+    lightSurface2: Color(0xFFB0C5AD),
+    lightBorder: Color(0xFF9BB29B),
+    lightTextMain: Color(0xFF263638),
+    lightTextMuted: Color(0xFF4B6264),
+    darkBg: Color(0xFF131A1B),
+    darkSurface: Color(0xFF1D2729),
+    darkSurface2: Color(0xFF283638),
+    darkBorder: Color(0xFF3B4D50),
+  ),
+];
+
 // ── Dynamic Theme Toggle State ───────────────────────────────────────────
 bool isDarkTheme = false;
+String activeThemeId = 'sage_mist';
 
-const Color kSmartPrimary        = Color(0xFF447A9C); // Deep Ocean Steel Blue
-Color get kSmartPrimarySoft      => isDarkTheme ? const Color(0x2E6BA6CC) : const Color(0x26447A9C);
-const Color kSmartSecondary      = Color(0xFF7DA2C8); // Soft Steel Azure
-const Color kSmartSecondarySoft  = Color(0x267DA2C8);
-const Color kSmartAccent         = Color(0xFF8DBEDE); // Glacial Ice Sky
-const Color kSmartAccentSoft     = Color(0x338DBEDE);
+AppColorTheme get activeColorTheme => kAppColorThemes.firstWhere(
+      (t) => t.id == activeThemeId,
+      orElse: () => kAppColorThemes.last,
+    );
+
+Color get kSmartPrimary        => isDarkTheme ? activeColorTheme.darkPrimary : activeColorTheme.primary;
+Color get kSmartPrimarySoft    => kSmartPrimary.withValues(alpha: isDarkTheme ? 0.14 : 0.15);
+Color get kSmartSecondary      => isDarkTheme ? const Color(0xFF7C8794) : activeColorTheme.secondary;
+Color get kSmartSecondarySoft  => kSmartSecondary.withValues(alpha: isDarkTheme ? 0.12 : 0.16);
+Color get kSmartAccent         => isDarkTheme ? activeColorTheme.darkPrimary.withValues(alpha: 0.75) : activeColorTheme.accent;
+Color get kSmartAccentSoft     => kSmartAccent.withValues(alpha: isDarkTheme ? 0.14 : 0.22);
 const Color kSmartDanger         = Color(0xFFEF4444); // Vibrant Coral Red
 const Color kSmartDangerSoft     = Color(0x1AEF4444);
-const Color kSmartPurple         = Color(0xFF7DA2C8);
+Color get kSmartPurple         => kSmartSecondary;
 const Color kSmartSuccess        = Color(0xFF10B981); // Crisp Mint Emerald
 const Color kSmartSuccessSoft    = Color(0x2610B981);
 
-// Light Mode Palette Constants
-const Color _kLightTextMain      = Color(0xFF2A4B61);
-const Color _kLightTextMuted     = Color(0xFF5C7F9B);
-const Color _kLightBgBody        = Color(0xFFF0F3EC);
-const Color _kLightSurface       = Color(0xFFD2E1E9);
-const Color _kLightSurface2      = Color(0xFFC0D3DF);
-const Color _kLightBorderSubtle  = Color(0xFFBCCDD8);
+// Dark Mode True AMOLED Palette Constants
+const Color _kDarkTextMain       = Color(0xFFECEFF4);
+const Color _kDarkTextMuted      = Color(0xFF8B95A5);
+const Color _kAmoledBg           = Color(0xFF000000);
+const Color _kAmoledSurface      = Color(0xFF0B0D0F);
+const Color _kAmoledSurface2     = Color(0xFF14171B);
+const Color _kAmoledBorder       = Color(0xFF21262D);
 
-// Dark Mode AMOLED Black Palette Constants
-const Color _kDarkTextMain       = Color(0xFFF1F5F9);
-const Color _kDarkTextMuted      = Color(0xFF94A3B8);
-const Color _kDarkBgBody         = Color(0xFF000000); // Pure AMOLED Black
-const Color _kDarkSurface        = Color(0xFF0B0F14); // Deep AMOLED Card
-const Color _kDarkSurface2       = Color(0xFF141A22); // Recessed AMOLED Well
-const Color _kDarkBorderSubtle   = Color(0xFF222B36); // Crisp 1px AMOLED Border
+// Typography & Canvas Tokens (Adaptive Light / True AMOLED Dark)
+Color get kSmartTextMain         => isDarkTheme ? _kDarkTextMain : activeColorTheme.lightTextMain;
+Color get kSmartTextMuted        => isDarkTheme ? _kDarkTextMuted : activeColorTheme.lightTextMuted;
+Color get kSmartBgBody           => isDarkTheme ? _kAmoledBg : activeColorTheme.lightBg;
 
-// Typography & Canvas Tokens (Adaptive Light / Dark)
-Color get kSmartTextMain         => isDarkTheme ? _kDarkTextMain : _kLightTextMain;
-Color get kSmartTextMuted        => isDarkTheme ? _kDarkTextMuted : _kLightTextMuted;
-Color get kSmartBgBody           => isDarkTheme ? _kDarkBgBody : _kLightBgBody;
-
-// Card & Surface Tokens (Adaptive Light / Dark)
-Color get kSmartSurface          => isDarkTheme ? _kDarkSurface : _kLightSurface;
-Color get kSmartSurface2         => isDarkTheme ? _kDarkSurface2 : _kLightSurface2;
+// Card & Surface Tokens (Adaptive Light / True AMOLED Dark)
+Color get kSmartSurface          => isDarkTheme ? _kAmoledSurface : activeColorTheme.lightSurface;
+Color get kSmartSurface2         => isDarkTheme ? _kAmoledSurface2 : activeColorTheme.lightSurface2;
 Color get kSmartSurfaceSolid     => kSmartSurface;
 Color get kSmartSurface2Solid    => kSmartSurface2;
 Color get kSmartSurfaceSunken    => kSmartSurface2;
-Color get kSmartBorderSubtle     => isDarkTheme ? _kDarkBorderSubtle : _kLightBorderSubtle;
+Color get kSmartBorderSubtle     => isDarkTheme ? _kAmoledBorder : activeColorTheme.lightBorder;
 Color get kSmartBorderGlow       => kSmartBorderSubtle;
 
 // ── Scan Fruit & Diagnostic Hero Action Color ──────────────────────────────
@@ -80,36 +255,36 @@ Color get kSurfaceElevated       => kSmartSurface2;
 Color get kSurfaceSunken         => kSmartSurfaceSunken;
 Color get kDivider               => kSmartBorderSubtle;
 
-Color get kPrimary               => isDarkTheme ? const Color(0xFF6BA6CC) : kSmartPrimary;
-const Color kPrimaryLight        = Color(0xFFD9E8F3);  // Soft Sky Wash
-const Color kPrimaryVariant      = Color(0xFF335F7B);  // Deeper Ocean Steel
+Color get kPrimary               => isDarkTheme ? activeColorTheme.darkPrimary : kSmartPrimary;
+Color get kPrimaryLight          => activeColorTheme.lightSurface;
+Color get kPrimaryVariant        => activeColorTheme.primary;
 const Color kAccent              = kSmartDanger;       // #EF4444 (Pomegranate Ruby / Hero Button)
-const Color kAccentVariant       = kSmartSecondary;    // #7DA2C8 (Steel Azure)
-const Color kHighlight           = kSmartAccent;       // #8DBEDE (Ice Sky Glow)
+Color get kAccentVariant         => kSmartSecondary;    // Steel Azure
+Color get kHighlight             => kSmartAccent;       // Ice Sky Glow
 
 // Produce & Climate Accents
 const Color kPomoRuby            = kSmartDanger;       // #EF4444
 const Color kPomoRubyLight       = Color(0xFFFFE5E5);
 const Color kSunAmber            = Color(0xFFF59E0B);  // Solar Amber
 const Color kSunAmberLight       = Color(0xFFFEF3C7);
-const Color kWaterAqua           = kSmartAccent;       // #8DBEDE
+Color get kWaterAqua             => kSmartAccent;
 const Color kSunlight            = Color(0xFFFEF9C3);
 
 // Typography with WCAG AAA Contrast
 Color get kTextPrimary           => kSmartTextMain;
 Color get kTextSecondary         => kSmartTextMuted;
-Color get kTextHint              => isDarkTheme ? const Color(0xFF6B89A0) : const Color(0xFF82A2BC);
+Color get kTextHint              => isDarkTheme ? const Color(0xFF6B89A0) : activeColorTheme.lightTextMuted.withValues(alpha: 0.72);
 
 // Legacy Aliases for Full Backward Compatibility
-const Color kNordicJuniper       = kSmartPrimary;
-const Color kElectricChartreuse  = kSmartAccent;
+Color get kNordicJuniper         => kSmartPrimary;
+Color get kElectricChartreuse    => kSmartAccent;
 const Color kChartreuseLight     = Color(0xFFD9E8F3);
 const Color kBloodOrange         = kSmartDanger;
 const Color kSolarAmber          = Color(0xFFF59E0B);
-const Color kGlacialAqua         = kSmartAccent;
+Color get kGlacialAqua           => kSmartAccent;
 
-const Color kFreshEmerald        = kSmartPrimary;
-const Color kFreshEmeraldDark    = kSmartPrimary;
+Color get kFreshEmerald          => kSmartPrimary;
+Color get kFreshEmeraldDark      => kSmartPrimary;
 const Color kFreshEmeraldLight   = Color(0xFFD9E8F3);
 const Color kFreshRuby           = kSmartDanger;
 const Color kFreshRubyDark       = Color(0xFFDC2626);
@@ -117,19 +292,19 @@ const Color kFreshRubyLight      = Color(0xFFFFE5E5);
 const Color kFreshAmber          = Color(0xFFF59E0B);
 const Color kFreshAmberDark      = Color(0xFFD97706);
 const Color kFreshAmberLight     = Color(0xFFFEF3C7);
-const Color kFreshAqua           = kSmartAccent;
-const Color kFreshAquaDark       = kSmartPrimary;
+Color get kFreshAqua             => kSmartAccent;
+Color get kFreshAquaDark         => kSmartPrimary;
 const Color kFreshAquaLight      = Color(0xFFE8F3FA);
 
 const Color kColorTerracotta     = kSmartDanger;
 const Color kColorApricot        = Color(0xFFF59E0B);
 const Color kColorCream          = Color(0xFFFEF9C3);
-const Color kColorSage           = kSmartPrimary;
+Color get kColorSage             => kSmartPrimary;
 
 const Color kTerracotta          = kSmartDanger;
 const Color kApricot             = Color(0xFFF59E0B);
 const Color kCream               = Color(0xFFFEF9C3);
-const Color kSage                = kSmartPrimary;
+Color get kSage                  => kSmartPrimary;
 
 Color get kIcon                  => kPrimary;
 Color get kInputBackground       => isDarkTheme ? const Color(0xFF1B2B37) : const Color(0xFFEDF4F9);
@@ -141,8 +316,8 @@ Color get kReceivedMessage       => isDarkTheme ? const Color(0xFF17242E) : cons
 // ── SmartSpend Design Tokens ─────────────────────────────────────────────
 class AgroColors {
   static Color get primary => kPrimary;
-  static const Color primaryLight = kSmartAccent;
-  static const Color primaryDark = kPrimaryVariant;
+  static Color get primaryLight => kSmartAccent;
+  static Color get primaryDark => kPrimaryVariant;
 
   static Color get bgDark => kSmartBgBody;
   static Color get bgCard => kSmartSurface;
@@ -157,7 +332,7 @@ class AgroColors {
 
   static const Color pomoRuby = kSmartDanger;
   static const Color sunAmber = Color(0xFFF59E0B);
-  static const Color hydroAqua = kSmartAccent;
+  static Color get hydroAqua => kSmartAccent;
   static const Color sunCream = Color(0xFFFEF9C3);
 
   static const Color statusHealthy = Color(0xFF10B981);
@@ -213,7 +388,10 @@ class SkeuoCard extends StatelessWidget {
       inner = Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: onTap,
+          onTap: () {
+            AppHaptics.select();
+            onTap!();
+          },
           borderRadius: BorderRadius.circular(borderRadius),
           child: inner,
         ),
@@ -313,7 +491,12 @@ class SkeuoButton extends StatelessWidget {
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(borderRadius),
         child: InkWell(
-          onTap: onPressed,
+          onTap: onPressed == null
+              ? null
+              : () {
+                  AppHaptics.tap();
+                  onPressed!();
+                },
           borderRadius: BorderRadius.circular(borderRadius),
           child: Padding(
             padding: padding,

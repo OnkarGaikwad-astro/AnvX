@@ -260,7 +260,7 @@ class _LoginPageState extends State<LoginPage> {
                   fit: BoxFit.contain,
                   cacheWidth: 168,
                   cacheHeight: 168,
-                  errorBuilder: (_, __, ___) => Container(
+                  errorBuilder: (_, _, _) => Container(
                     decoration: BoxDecoration(
                       color: kSmartPrimary,
                       borderRadius: BorderRadius.circular(22),

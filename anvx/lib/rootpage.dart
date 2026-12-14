@@ -5,8 +5,11 @@ import 'package:anvx/marketPage.dart';
 import 'package:anvx/schedulePage.dart';
 import 'package:anvx/services/app_state.dart';
 import 'package:anvx/settingsPage.dart';
+import 'package:anvx/tools/app_strings.dart';
 import 'package:anvx/tools/colorTheme.dart';
+import 'package:anvx/tools/haptics.dart';
 import 'package:anvx/widgets/anvx_ai_sheet.dart';
+import 'package:anvx/yieldExpensesPage.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -20,6 +23,7 @@ class Rootpage extends StatefulWidget {
 }
 
 class _RootpageState extends State<Rootpage> {
+  final AppState _state = AppState.instance;
   int _currentPageIndex = 0;
 
   late final List<Widget> _pages;
@@ -27,6 +31,7 @@ class _RootpageState extends State<Rootpage> {
   @override
   void initState() {
     super.initState();
+    _state.addListener(_onStateChanged);
     _pages = [
       Homepage(
         username: widget.username,
@@ -38,9 +43,19 @@ class _RootpageState extends State<Rootpage> {
       ),
       const MarketPage(),
       const Scanfruitpage(),
-      const SchedulePage(),
       const CommunityChatPage(),
+      const YieldExpensesPage(embedded: true),
     ];
+  }
+
+  @override
+  void dispose() {
+    _state.removeListener(_onStateChanged);
+    super.dispose();
+  }
+
+  void _onStateChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -67,7 +82,10 @@ class _RootpageState extends State<Rootpage> {
               color: Colors.transparent,
               child: InkWell(
                 key: const Key('appbar_logo_btn'),
-                onTap: () => _showAboutAnvXDialog(context),
+                onTap: () {
+                  AppHaptics.tap();
+                  _showAboutAnvXDialog(context);
+                },
                 borderRadius: BorderRadius.circular(10),
                 child: Container(
                   width: 36,
@@ -116,18 +134,30 @@ class _RootpageState extends State<Rootpage> {
               "Anv",
               style: GoogleFonts.moiraiOne(
                 color: kTextPrimary,
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.5,
+                fontSize: 24,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -0.2,
+                shadows: [
+                  Shadow(
+                    color: kTextPrimary.withValues(alpha: 0.75),
+                    offset: const Offset(0.45, 0.35),
+                  ),
+                ],
               ),
             ),
             Text(
               "X",
               style: GoogleFonts.moiraiOne(
                 color: kSmartPrimary,
-                fontSize: 23,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.5,
+                fontSize: 25,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -0.2,
+                shadows: [
+                  Shadow(
+                    color: kSmartPrimary.withValues(alpha: 0.75),
+                    offset: const Offset(0.45, 0.35),
+                  ),
+                ],
               ),
             ),
           ],
@@ -139,8 +169,14 @@ class _RootpageState extends State<Rootpage> {
               child: Material(
                 color: Colors.transparent,
                 child: InkWell(
-                  key: const Key('ai_assistant_btn'),
-                  onTap: () => _showOrchardAiSheet(context),
+                  key: const Key('appbar_schedule_btn'),
+                  onTap: () {
+                    AppHaptics.tap();
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const SchedulePage()),
+                    );
+                  },
                   borderRadius: BorderRadius.circular(12),
                   child: Container(
                     width: 36,
@@ -153,8 +189,10 @@ class _RootpageState extends State<Rootpage> {
                         width: 1,
                       ),
                     ),
-                    child: Center(
-                      child: BrainIcon(size: 20, color: kPrimary),
+                    child: Icon(
+                      Icons.event_note_rounded,
+                      size: 19,
+                      color: kSmartPrimary,
                     ),
                   ),
                 ),
@@ -176,6 +214,7 @@ class _RootpageState extends State<Rootpage> {
                     child: InkWell(
                       key: const Key('profile_avatar_btn'),
                       onTap: () {
+                        AppHaptics.tap();
                         Navigator.push(
                           context,
                           MaterialPageRoute(builder: (_) => const SettingsPage()),
@@ -187,7 +226,7 @@ class _RootpageState extends State<Rootpage> {
                         height: 36,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          gradient: const LinearGradient(
+                          gradient: LinearGradient(
                             colors: [kSmartPrimary, kSmartSecondary],
                           ),
                           border: Border.all(
@@ -234,56 +273,191 @@ class _RootpageState extends State<Rootpage> {
           ),
         ],
       ),
-      body: IndexedStack(
-        index: _currentPageIndex,
-        children: List.generate(_pages.length, (i) {
-          return TickerMode(
-            enabled: _currentPageIndex == i,
-            child: _pages[i],
-          );
-        }),
+      body: KeyedSubtree(
+        key: ValueKey('${_state.colorThemeId}_${_state.isDarkMode}'),
+        child: IndexedStack(
+          index: _currentPageIndex,
+          children: List.generate(_pages.length, (i) {
+            return TickerMode(
+              enabled: _currentPageIndex == i,
+              child: _pages[i],
+            );
+          }),
+        ),
+      ),
+      floatingActionButton: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            transitionBuilder: (child, anim) => ScaleTransition(
+              scale: anim,
+              child: FadeTransition(opacity: anim, child: child),
+            ),
+            child: _currentPageIndex == 0
+                ? Padding(
+                    key: const ValueKey('add_expense_visible'),
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: SizedBox(
+                      width: 42,
+                      height: 42,
+                      child: FloatingActionButton.small(
+                        heroTag: 'fab_add_expense',
+                        key: const Key('fab_add_expense'),
+                        tooltip: 'Add Log',
+                        onPressed: () {
+                          AppHaptics.tap();
+                          YieldExpensesPage.showAddSheet(context);
+                        },
+                        backgroundColor: kSmartSurface,
+                        foregroundColor: kSmartPrimary,
+                        elevation: 2,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(13),
+                          side: BorderSide(
+                            color: kSmartBorderSubtle,
+                            width: 1.0,
+                          ),
+                        ),
+                        child: const Icon(Icons.add_rounded, size: 22),
+                      ),
+                    ),
+                  )
+                : const SizedBox.shrink(key: ValueKey('add_expense_hidden')),
+          ),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 260),
+            switchInCurve: Curves.easeOutBack,
+            switchOutCurve: Curves.easeIn,
+            transitionBuilder: (child, anim) => ScaleTransition(
+              scale: anim,
+              child: FadeTransition(opacity: anim, child: child),
+            ),
+            child: _currentPageIndex == 3
+                ? Material(
+                    key: const ValueKey('fab_ask_query'),
+                    color: Colors.transparent,
+                    elevation: 3,
+                    shadowColor: kSmartPrimary.withValues(alpha: 0.3),
+                    borderRadius: BorderRadius.circular(15),
+                    child: InkWell(
+                      onTap: () {
+                        AppHaptics.tap();
+                        CommunityChatPage.openAskSheet(context);
+                      },
+                      borderRadius: BorderRadius.circular(15),
+                      child: Container(
+                        height: 44,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [kSmartPrimary, kSmartSecondary],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.add_comment_rounded,
+                              size: 18,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              S.t('ask'),
+                              style: GoogleFonts.josefinSans(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                : SizedBox(
+                    key: const ValueKey('fab_ai_assistant'),
+                    width: 48,
+                    height: 48,
+                    child: FloatingActionButton(
+                      heroTag: 'fab_ai_assistant',
+                      onPressed: () {
+                        AppHaptics.tap();
+                        _showOrchardAiSheet(context);
+                      },
+                      backgroundColor: kSmartPrimary,
+                      foregroundColor: Colors.white,
+                      elevation: 3,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      child: const BrainIcon(size: 20, color: Colors.white),
+                    ),
+                  ),
+          ),
+        ],
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: kSmartSurface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
           border: Border(
-            top: BorderSide(color: kSmartBorderSubtle, width: 0.5),
+            top: BorderSide(color: kSmartBorderSubtle, width: 0.9),
           ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.06),
+              blurRadius: 14,
+              offset: const Offset(0, -3),
+            ),
+          ],
         ),
-        child: NavigationBarTheme(
-          data: NavigationBarThemeData(
-            height: 64,
-            labelTextStyle: WidgetStateProperty.resolveWith((states) {
-              final isSelected = states.contains(WidgetState.selected);
-              return GoogleFonts.josefinSans(
-                fontSize: 10.5,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                color: isSelected ? kSmartPrimary : kSmartTextMuted,
-                letterSpacing: -0.2,
-              );
-            }),
-          ),
-          child: NavigationBar(
-            selectedIndex: _currentPageIndex,
-            backgroundColor: kSmartSurface,
-            indicatorColor: kSmartPrimarySoft,
-            elevation: 0,
-            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-            onDestinationSelected: (idx) {
-              if (_currentPageIndex != idx) {
-                setState(() => _currentPageIndex = idx);
-              }
-            },
+        child: ClipRRect(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+          child: NavigationBarTheme(
+            data: NavigationBarThemeData(
+              height: 68,
+              indicatorShape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              labelTextStyle: WidgetStateProperty.resolveWith((states) {
+                final isSelected = states.contains(WidgetState.selected);
+                return GoogleFonts.josefinSans(
+                  fontSize: 10.5,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  color: isSelected ? kSmartPrimary : kSmartTextMuted,
+                  letterSpacing: -0.2,
+                );
+              }),
+            ),
+            child: NavigationBar(
+              selectedIndex: _currentPageIndex,
+              backgroundColor: kSmartSurface,
+              surfaceTintColor: Colors.transparent,
+              indicatorColor: kSmartPrimarySoft,
+              elevation: 0,
+              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+              onDestinationSelected: (idx) {
+                if (_currentPageIndex != idx) {
+                  AppHaptics.select();
+                  setState(() => _currentPageIndex = idx);
+                }
+              },
             destinations: [
               NavigationDestination(
                 icon: Icon(Icons.home_outlined, color: kSmartTextMuted),
                 selectedIcon: Icon(Icons.home_rounded, color: kSmartPrimary),
-                label: 'Home',
+                label: S.t('nav_home'),
               ),
               NavigationDestination(
                 icon: Icon(Icons.storefront_outlined, color: kSmartTextMuted),
                 selectedIcon: Icon(Icons.storefront_rounded, color: kSmartPrimary),
-                label: 'Market',
+                label: S.t('nav_market'),
               ),
               NavigationDestination(
                 icon: Container(
@@ -297,7 +471,7 @@ class _RootpageState extends State<Rootpage> {
                       width: 1.1,
                     ),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.center_focus_strong_rounded,
                     color: kSmartPrimary,
                     size: 19,
@@ -307,7 +481,7 @@ class _RootpageState extends State<Rootpage> {
                   width: 34,
                   height: 34,
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
+                    gradient: LinearGradient(
                       colors: [kSmartPrimary, kSmartSecondary],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
@@ -327,20 +501,21 @@ class _RootpageState extends State<Rootpage> {
                     size: 19,
                   ),
                 ),
-                label: 'Scan',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.calendar_today_outlined, color: kSmartTextMuted),
-                selectedIcon: Icon(Icons.calendar_today_rounded, color: kSmartPrimary),
-                label: 'Schedule',
+                label: S.t('nav_scan'),
               ),
               NavigationDestination(
                 icon: Icon(Icons.groups_outlined, color: kSmartTextMuted),
                 selectedIcon: Icon(Icons.groups_rounded, color: kSmartPrimary),
-                label: 'Community',
+                label: S.t('nav_community'),
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.receipt_long_outlined, color: kSmartTextMuted),
+                selectedIcon: Icon(Icons.receipt_long_rounded, color: kSmartPrimary),
+                label: S.t('nav_expenses'),
               ),
             ],
           ),
+        ),
         ),
       ),
     );
@@ -356,7 +531,13 @@ class _RootpageState extends State<Rootpage> {
   }
 
   void _showAboutAnvXDialog(BuildContext context) {
-    final s = AppState.instance;
+    const facts = [
+      'Spraying before 9:30 AM when wind is under 12 km/h boosts foliar absorption by up to 35%.',
+      'Bhagwa pomegranate arils develop deepest ruby color when night temps dip 8–10°C below daytime highs.',
+      'Tracking cost per kg across every pick helps spot hidden labor & input leaks early.',
+      'Monitoring 70%+ humidity windows helps prevent bacterial blight before spots appear.',
+    ];
+    final fact = facts[DateTime.now().minute % facts.length];
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -393,7 +574,7 @@ class _RootpageState extends State<Rootpage> {
                   "Anv",
                   style: GoogleFonts.moiraiOne(
                     fontSize: 26,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w900,
                     color: kTextPrimary,
                   ),
                 ),
@@ -401,7 +582,7 @@ class _RootpageState extends State<Rootpage> {
                   "X",
                   style: GoogleFonts.moiraiOne(
                     fontSize: 28,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w900,
                     color: kSmartPrimary,
                   ),
                 ),
@@ -409,10 +590,11 @@ class _RootpageState extends State<Rootpage> {
             ),
             const SizedBox(height: 4),
             Text(
-              "Agricultural Network for Visionary eXploration",
+              S.t('app_tagline'),
               textAlign: TextAlign.center,
               style: GoogleFonts.josefinSans(
                 fontSize: 12,
+                fontWeight: FontWeight.w600,
                 color: kTextSecondary,
               ),
             ),
@@ -423,13 +605,40 @@ class _RootpageState extends State<Rootpage> {
               isSunken: true,
               child: Column(
                 children: [
-                  _aboutRow("Orchard", s.orchardName),
+                  _aboutRow("Vision AI", "Fruit Disease & Grading"),
                   const SizedBox(height: 6),
-                  _aboutRow("Primary Crop", s.cropVariety),
+                  _aboutRow("Mandi Feed", "Live Agmarknet Rates"),
                   const SizedBox(height: 6),
-                  _aboutRow("Total Farm", "${s.acreage.toStringAsFixed(1)} ac"),
+                  _aboutRow("Microclimate", "Open-Meteo Telemetry"),
                   const SizedBox(height: 6),
-                  _aboutRow("Location", s.locationName),
+                  _aboutRow("Ledger & Forum", "Encrypted Cloud Sync"),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: kSmartPrimarySoft,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: kSmartPrimary.withValues(alpha: 0.25)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.lightbulb_outline_rounded, size: 16, color: kSmartPrimary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      fact,
+                      style: GoogleFonts.josefinSans(
+                        fontSize: 11.5,
+                        color: kTextPrimary,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -438,13 +647,16 @@ class _RootpageState extends State<Rootpage> {
         actions: [
           Center(
             child: ElevatedButton(
-              onPressed: () => Navigator.pop(ctx),
+              onPressed: () {
+                AppHaptics.tap();
+                Navigator.pop(ctx);
+              },
               style: ElevatedButton.styleFrom(
                 backgroundColor: kSmartPrimary,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
-              child: Text("Done", style: GoogleFonts.josefinSans()),
+              child: Text(S.t('explore'), style: GoogleFonts.josefinSans(fontWeight: FontWeight.w700)),
             ),
           ),
         ],

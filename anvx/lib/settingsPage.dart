@@ -3,10 +3,13 @@ import 'package:anvx/farmProfilePage.dart';
 import 'package:anvx/loginPage.dart';
 import 'package:anvx/notesPage.dart';
 import 'package:anvx/services/app_state.dart';
+import 'package:anvx/tools/app_strings.dart';
 import 'package:anvx/tools/colorTheme.dart';
+import 'package:anvx/tools/haptics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -32,6 +35,184 @@ class _SettingsPageState extends State<SettingsPage> {
 
   void _onStateChanged() {
     if (mounted) setState(() {});
+  }
+
+  void _showManageOrchardsDialog() {
+    final addCtrl = TextEditingController();
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: kSmartSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            final orchards = _state.orchards;
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                16,
+                20,
+                MediaQuery.of(ctx).viewInsets.bottom + 24,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    S.pick("Orchards & Plots", "बागा आणि प्लॉट्स"),
+                    style: GoogleFonts.josefinSans(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: kTextPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    S.pick("Add or rename plots shown in Expense & Yield logs.", "खर्च आणि उत्पन्न नोंदींमध्ये दिसणारे प्लॉट जोडा किंवा बदला."),
+                    style: GoogleFonts.josefinSans(
+                      fontSize: 12,
+                      color: kTextSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: addCtrl,
+                          style: GoogleFonts.josefinSans(color: kTextPrimary, fontSize: 13.5),
+                          decoration: InputDecoration(
+                            hintText: S.pick("New orchard / plot name...", "नवीन बाग / प्लॉटचे नाव..."),
+                            hintStyle: GoogleFonts.josefinSans(color: kTextHint, fontSize: 12.5),
+                            isDense: true,
+                            filled: true,
+                            fillColor: kSmartSurface2,
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(color: kSmartBorderSubtle),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      SkeuoButton(
+                        onPressed: () async {
+                          if (addCtrl.text.trim().isEmpty) return;
+                          AppHaptics.heavy();
+                          await _state.addOrchard(addCtrl.text);
+                          addCtrl.clear();
+                          setModalState(() {});
+                        },
+                        color: kSmartPrimary,
+                        borderRadius: 12,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                        child: Text(
+                          S.t('add'),
+                          style: GoogleFonts.josefinSans(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 240),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: orchards.length,
+                      separatorBuilder: (_, _) => Divider(color: kDivider, height: 1),
+                      itemBuilder: (context, idx) {
+                        final name = orchards[idx];
+                        return ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(Icons.park_outlined, size: 18, color: kPrimary),
+                          title: Text(
+                            name,
+                            style: GoogleFonts.josefinSans(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              color: kTextPrimary,
+                            ),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: Icon(Icons.edit_outlined, size: 17, color: kPrimary),
+                                onPressed: () async {
+                                  AppHaptics.tap();
+                                  final editCtrl = TextEditingController(text: name);
+                                  final renamed = await showDialog<String>(
+                                    context: ctx,
+                                    builder: (dCtx) => AlertDialog(
+                                      backgroundColor: kSmartSurface,
+                                      title: Text(
+                                        S.pick("Rename Orchard", "बागेचे नाव बदला"),
+                                        style: GoogleFonts.josefinSans(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w700,
+                                          color: kTextPrimary,
+                                        ),
+                                      ),
+                                      content: TextField(
+                                        controller: editCtrl,
+                                        autofocus: true,
+                                        style: GoogleFonts.josefinSans(color: kTextPrimary),
+                                      ),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () => Navigator.pop(dCtx),
+                                          child: Text(S.pick("Cancel", "रद्द करा"), style: GoogleFonts.josefinSans()),
+                                        ),
+                                        TextButton(
+                                          onPressed: () => Navigator.pop(dCtx, editCtrl.text),
+                                          child: Text(
+                                            S.pick("Save", "जतन करा"),
+                                            style: GoogleFonts.josefinSans(
+                                              fontWeight: FontWeight.w700,
+                                              color: kSmartPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                  if (renamed != null && renamed.trim().isNotEmpty) {
+                                    await _state.renameOrchard(idx, renamed);
+                                    setModalState(() {});
+                                  }
+                                },
+                              ),
+                              if (orchards.length > 1)
+                                IconButton(
+                                  icon: const Icon(Icons.delete_outline_rounded, size: 17, color: kSmartDanger),
+                                  onPressed: () async {
+                                    AppHaptics.medium();
+                                    await _state.removeOrchard(idx);
+                                    setModalState(() {});
+                                  },
+                                ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   void _showEditProfileDialog() {
@@ -88,15 +269,15 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    _buildField(nameCtrl, "Farmer Name"),
+                    _buildField(nameCtrl, S.pick("Farmer Name", "शेतकऱ्याचे नाव")),
                     const SizedBox(height: 10),
-                    _buildField(orchardCtrl, "Orchard Name"),
+                    _buildField(orchardCtrl, S.pick("Orchard Name", "बागेचे नाव")),
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        Expanded(child: _buildField(acreCtrl, "Acres", isNum: true)),
+                        Expanded(child: _buildField(acreCtrl, S.pick("Acres", "एकर"), isNum: true)),
                         const SizedBox(width: 10),
-                        Expanded(child: _buildField(cropCtrl, "Crop Variety")),
+                        Expanded(child: _buildField(cropCtrl, S.pick("Crop Variety", "पीक वाण"))),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -240,7 +421,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         child: Center(
                           child: Text(
-                            "Save Profile",
+                            S.pick("Save Profile", "प्रोफाइल जतन करा"),
                             style: GoogleFonts.josefinSans(
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
@@ -334,7 +515,7 @@ class _SettingsPageState extends State<SettingsPage> {
                             width: 60,
                             height: 60,
                             decoration: BoxDecoration(
-                              gradient: const LinearGradient(
+                              gradient: LinearGradient(
                                 colors: [kSmartPrimary, kSmartSecondary],
                               ),
                               shape: BoxShape.circle,
@@ -412,7 +593,7 @@ class _SettingsPageState extends State<SettingsPage> {
                             Text(
                               _state.userEmail.isNotEmpty
                                   ? _state.userEmail
-                                  : "${_state.orchardName} • ${_state.locationName}",
+                                  : "${S.name(_state.orchardName)} • ${S.data(_state.locationName)}",
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.josefinSans(
@@ -428,7 +609,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                 const SizedBox(width: 3),
                                 Expanded(
                                   child: Text(
-                                    "${_state.orchardName} • ${_state.locationName}",
+                                    "${S.name(_state.orchardName)} • ${S.data(_state.locationName)}",
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: GoogleFonts.josefinSans(
@@ -473,8 +654,8 @@ class _SettingsPageState extends State<SettingsPage> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: _profileStatPill(
-                          "Irrigation",
-                          _state.irrigationType,
+                          "Orchards",
+                          "${_state.orchards.length} plots",
                         ),
                       ),
                     ],
@@ -497,14 +678,14 @@ class _SettingsPageState extends State<SettingsPage> {
                   );
                 },
                 leading: _iconBox(Icons.sensors_rounded, kSmartSuccess, kSmartSuccessSoft),
-                title: Text("My Farm & Sensors", style: _tileTitle()),
-                subtitle: Text("Drip sectors, soil telemetry & orchard overview", style: _tileSub()),
+                title: Text(S.t('my_farm_sensors'), style: _tileTitle()),
+                subtitle: Text(S.pick("Climate telemetry & orchard overview", "हवामान माहिती आणि बाग सारांश"), style: _tileSub()),
                 trailing: Icon(Icons.chevron_right_rounded, color: kTextSecondary),
               ),
             ),
 
             const SizedBox(height: 20),
-            _sectionLabel("Preferences & Units"),
+            _sectionLabel(S.t('preferences_display')),
             const SizedBox(height: 8),
             SkeuoCard(
               padding: const EdgeInsets.symmetric(vertical: 4),
@@ -512,10 +693,13 @@ class _SettingsPageState extends State<SettingsPage> {
               child: Column(
                 children: [
                   ListTile(
-                    onTap: () => _state.toggleLanguage(),
+                    onTap: () {
+                      AppHaptics.select();
+                      _state.toggleLanguage();
+                    },
                     leading: _iconBox(Icons.language_rounded, kPrimary, kSmartPrimarySoft),
-                    title: Text("App Language", style: _tileTitle()),
-                    subtitle: Text("Switch between English and Marathi", style: _tileSub()),
+                    title: Text(S.t('app_language'), style: _tileTitle()),
+                    subtitle: Text(S.t('switch_lang_sub'), style: _tileSub()),
                     trailing: Text(
                       _state.isMarathi ? "मराठी" : "English",
                       style: GoogleFonts.josefinSans(
@@ -528,52 +712,165 @@ class _SettingsPageState extends State<SettingsPage> {
                   Divider(color: kDivider, height: 1),
                   SwitchListTile.adaptive(
                     value: _state.isDarkMode,
-                    onChanged: (v) => _state.toggleDarkMode(v),
+                    onChanged: (v) {
+                      AppHaptics.select();
+                      _state.toggleDarkMode(v);
+                    },
                     activeTrackColor: kSmartPrimary,
                     secondary: _iconBox(
                       _state.isDarkMode ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
                       kPrimary,
                       kSmartPrimarySoft,
                     ),
-                    title: Text("Dark Theme", style: _tileTitle()),
+                    title: Text(S.t('dark_theme'), style: _tileTitle()),
                     subtitle: Text(
-                      _state.isDarkMode ? "Ocean Slate Dark active" : "Ocean Slate Light active",
+                      "${activeColorTheme.name} ${_state.isDarkMode ? 'Dark' : 'Light'} active",
                       style: _tileSub(),
+                    ),
+                  ),
+                  Divider(color: kDivider, height: 1),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            _iconBox(Icons.palette_outlined, kPrimary, kSmartPrimarySoft),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(S.t('color_theme'), style: _tileTitle()),
+                                  Text(
+                                    "${activeColorTheme.name} • ${activeColorTheme.subtitle}",
+                                    style: _tileSub(),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          physics: const BouncingScrollPhysics(),
+                          child: Row(
+                            children: kAppColorThemes.map((theme) {
+                              final selected = _state.colorThemeId == theme.id;
+                              return GestureDetector(
+                                onTap: () {
+                                  AppHaptics.select();
+                                  _state.setColorTheme(theme.id);
+                                },
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  margin: const EdgeInsets.only(right: 10),
+                                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: selected
+                                        ? theme.primary.withValues(alpha: 0.14)
+                                        : kSmartSurface2,
+                                    borderRadius: BorderRadius.circular(13),
+                                    border: Border.all(
+                                      color: selected ? theme.primary : kSmartBorderSubtle,
+                                      width: selected ? 1.6 : 1.0,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: 24,
+                                        height: 24,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: theme.lightBg,
+                                          border: Border.all(color: theme.primary, width: 2.2),
+                                        ),
+                                        child: Center(
+                                          child: Container(
+                                            width: 11,
+                                            height: 11,
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              gradient: LinearGradient(
+                                                colors: [theme.primary, theme.secondary],
+                                                begin: Alignment.topLeft,
+                                                end: Alignment.bottomRight,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 7),
+                                      Text(
+                                        theme.name,
+                                        style: GoogleFonts.josefinSans(
+                                          fontSize: 12,
+                                          fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                                          color: selected ? kPrimary : kTextPrimary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   Divider(color: kDivider, height: 1),
                   SwitchListTile.adaptive(
                     value: _state.useFahrenheit,
-                    onChanged: (v) => _state.toggleTemperatureUnit(v),
+                    onChanged: (v) {
+                      AppHaptics.select();
+                      _state.toggleTemperatureUnit(v);
+                    },
                     activeTrackColor: kSmartPrimary,
                     secondary: _iconBox(Icons.thermostat_rounded, const Color(0xFFD97706), kSunAmber.withValues(alpha: 0.16)),
-                    title: Text("Use Fahrenheit (°F)", style: _tileTitle()),
+                    title: Text(S.t('use_fahrenheit'), style: _tileTitle()),
                     subtitle: Text(
-                      _state.useFahrenheit ? "Showing °F" : "Showing °C (Metric)",
+                      _state.useFahrenheit
+                          ? S.pick("Showing °F", "°F दाखवत आहे")
+                          : S.pick("Showing °C (Metric)", "°C (मेट्रिक) दाखवत आहे"),
                       style: _tileSub(),
                     ),
                   ),
                   Divider(color: kDivider, height: 1),
                   SwitchListTile.adaptive(
                     value: _state.useHectares,
-                    onChanged: (v) => _state.toggleAreaUnit(v),
+                    onChanged: (v) {
+                      AppHaptics.select();
+                      _state.toggleAreaUnit(v);
+                    },
                     activeTrackColor: kSmartPrimary,
                     secondary: _iconBox(Icons.landscape_rounded, kSmartSuccess, kSmartSuccessSoft),
-                    title: Text("Area in Hectares", style: _tileTitle()),
+                    title: Text(S.t('area_hectares'), style: _tileTitle()),
                     subtitle: Text(
-                      _state.useHectares ? "Showing Hectares (Ha)" : "Showing Acres",
+                      _state.useHectares
+                          ? S.pick("Showing Hectares (Ha)", "हेक्टर (Ha) दाखवत आहे")
+                          : S.pick("Showing Acres", "एकर दाखवत आहे"),
                       style: _tileSub(),
                     ),
                   ),
                   Divider(color: kDivider, height: 1),
                   SwitchListTile.adaptive(
                     value: _state.showQuintalPrice,
-                    onChanged: (v) => _state.togglePriceUnit(v),
+                    onChanged: (v) {
+                      AppHaptics.select();
+                      _state.togglePriceUnit(v);
+                    },
                     activeTrackColor: kSmartPrimary,
                     secondary: _iconBox(Icons.currency_rupee_rounded, kPrimary, kSmartPrimarySoft),
-                    title: Text("Mandi Rate per Quintal", style: _tileTitle()),
+                    title: Text(S.t('mandi_quintal'), style: _tileTitle()),
                     subtitle: Text(
-                      _state.showQuintalPrice ? "Showing ₹/Qtl (100 kg)" : "Showing ₹/kg",
+                      _state.showQuintalPrice
+                          ? S.pick("Showing ₹/Qtl (100 kg)", "₹/क्विंटल (100 किलो) दाखवत आहे")
+                          : S.pick("Showing ₹/kg", "₹/किलो दाखवत आहे"),
                       style: _tileSub(),
                     ),
                   ),
@@ -582,50 +879,64 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
 
             const SizedBox(height: 20),
-            _sectionLabel("Orchard & Home"),
+            _sectionLabel(S.t('orchard_home')),
             const SizedBox(height: 8),
             SkeuoCard(
               padding: const EdgeInsets.symmetric(vertical: 4),
               borderRadius: 18,
               child: Column(
                 children: [
-                  SwitchListTile.adaptive(
-                    value: _state.showDripOnHome,
-                    onChanged: (v) => _state.setHomeCardVisibility('drip', v),
-                    activeTrackColor: kSmartPrimary,
-                    secondary: _iconBox(Icons.water_drop_outlined, kSmartSuccess, kSmartSuccessSoft),
-                    title: Text("Show Drip Card on Home", style: _tileTitle()),
-                    subtitle: Text("Quick Sector A & B irrigation controls", style: _tileSub()),
+                  ListTile(
+                    onTap: () {
+                      AppHaptics.tap();
+                      _showManageOrchardsDialog();
+                    },
+                    leading: _iconBox(Icons.park_rounded, kSmartSuccess, kSmartSuccessSoft),
+                    title: Text(S.t('manage_orchards'), style: _tileTitle()),
+                    subtitle: Text(
+                      _state.orchards.join(" • "),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _tileSub(),
+                    ),
+                    trailing: Icon(Icons.chevron_right_rounded, color: kPrimary),
                   ),
                   Divider(color: kDivider, height: 1),
                   SwitchListTile.adaptive(
                     value: _state.autoDetectLocation,
-                    onChanged: (v) => _state.setHomeCardVisibility('auto_location', v),
+                    onChanged: (v) {
+                      AppHaptics.select();
+                      _state.setHomeCardVisibility('auto_location', v);
+                    },
                     activeTrackColor: kSmartPrimary,
                     secondary: _iconBox(Icons.my_location_rounded, kPrimary, kSmartPrimarySoft),
-                    title: Text("Auto-Detect GPS Location", style: _tileTitle()),
-                    subtitle: Text("Detect weather & nearby mandis automatically", style: _tileSub()),
+                    title: Text(S.t('auto_gps'), style: _tileTitle()),
+                    subtitle: Text(S.pick("Detect weather & nearby mandis automatically", "हवामान आणि जवळचे बाजार आपोआप शोधा"), style: _tileSub()),
                   ),
                   Divider(color: kDivider, height: 1),
                   SwitchListTile.adaptive(
                     value: _state.showSoilSensorsOnFarm,
-                    onChanged: (v) => _state.setHomeCardVisibility('soil_sensors', v),
+                    onChanged: (v) {
+                      AppHaptics.select();
+                      _state.setHomeCardVisibility('soil_sensors', v);
+                    },
                     activeTrackColor: kSmartPrimary,
                     secondary: _iconBox(Icons.sensors_rounded, kSmartSuccess, kSmartSuccessSoft),
-                    title: Text("Show Climate Sensors on Farm", style: _tileTitle()),
-                    subtitle: Text("Display live humidity, wind & rain tiles", style: _tileSub()),
+                    title: Text(S.t('show_sensors'), style: _tileTitle()),
+                    subtitle: Text(S.pick("Display live humidity, wind & rain tiles", "आर्द्रता, वारा आणि पावसाची माहिती दाखवा"), style: _tileSub()),
                   ),
                   Divider(color: kDivider, height: 1),
                   ListTile(
                     onTap: () {
+                      AppHaptics.tap();
                       Navigator.push(
                         context,
                         MaterialPageRoute(builder: (_) => const NotesPage()),
                       );
                     },
                     leading: _iconBox(Icons.edit_note_rounded, kPrimary, kSmartPrimarySoft),
-                    title: Text("Manage Orchard Notes", style: _tileTitle()),
-                    subtitle: Text("${_state.notes.length} saved notes", style: _tileSub()),
+                    title: Text(S.t('manage_notes'), style: _tileTitle()),
+                    subtitle: Text("${_state.notes.length} ${S.pick('saved notes', 'जतन केलेल्या नोंदी')}", style: _tileSub()),
                     trailing: Icon(Icons.chevron_right_rounded, color: kPrimary),
                   ),
                 ],
@@ -633,7 +944,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
 
             const SizedBox(height: 20),
-            _sectionLabel("Alerts & Spray Schedule"),
+            _sectionLabel(S.t('alerts_spray')),
             const SizedBox(height: 8),
             SkeuoCard(
               padding: const EdgeInsets.symmetric(vertical: 4),
@@ -642,26 +953,30 @@ class _SettingsPageState extends State<SettingsPage> {
                 children: [
                   SwitchListTile.adaptive(
                     value: _state.alertsEnabled,
-                    onChanged: (v) => _state.toggleAlerts(v),
+                    onChanged: (v) {
+                      AppHaptics.select();
+                      _state.toggleAlerts(v);
+                    },
                     activeTrackColor: kSmartPrimary,
                     secondary: _iconBox(Icons.notifications_active_outlined, kPrimary, kSmartPrimarySoft),
-                    title: Text("Orchard Alerts", style: _tileTitle()),
-                    subtitle: Text("Weather, blight risk & drip reminders", style: _tileSub()),
+                    title: Text(S.t('orchard_alerts'), style: _tileTitle()),
+                    subtitle: Text(S.pick("Weather, blight risk & spray reminders", "हवामान, करपा धोका आणि फवारणी सूचना"), style: _tileSub()),
                   ),
                   Divider(color: kDivider, height: 1),
                   ListTile(
                     onTap: () async {
+                      AppHaptics.tap();
                       final picked = await showTimePicker(
                         context: context,
                         initialTime: const TimeOfDay(hour: 7, minute: 30),
                       );
-                      if (picked != null && mounted) {
+                      if (picked != null && context.mounted) {
                         await _state.setReminderTime(picked.format(context));
                       }
                     },
                     leading: _iconBox(Icons.alarm_rounded, kPrimary, kSmartPrimarySoft),
-                    title: Text("Daily Spray Reminder", style: _tileTitle()),
-                    subtitle: Text("Morning orchard check alert time", style: _tileSub()),
+                    title: Text(S.t('daily_reminder'), style: _tileTitle()),
+                    subtitle: Text(S.pick("Morning orchard check alert time", "सकाळच्या बाग तपासणीची वेळ"), style: _tileSub()),
                     trailing: Text(
                       _state.reminderTime,
                       style: GoogleFonts.josefinSans(
@@ -682,7 +997,7 @@ class _SettingsPageState extends State<SettingsPage> {
                           children: [
                             Expanded(
                               child: Text(
-                                "Rain Wash-off Alert Threshold",
+                                S.pick("Rain Wash-off Alert Threshold", "पावसामुळे फवारणी धुतली जाण्याचा इशारा"),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: _tileTitle(),
@@ -706,7 +1021,10 @@ class _SettingsPageState extends State<SettingsPage> {
                           divisions: 15,
                           activeColor: kSmartPrimary,
                           inactiveColor: kSmartSurface2,
-                          onChanged: (v) => _state.setRainThreshold(v.round()),
+                          onChanged: (v) {
+                            AppHaptics.select();
+                            _state.setRainThreshold(v.round());
+                          },
                         ),
                       ],
                     ),
@@ -716,7 +1034,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
 
             const SizedBox(height: 20),
-            _sectionLabel("Data & Support"),
+            _sectionLabel(S.t('data_support')),
             const SizedBox(height: 8),
             SkeuoCard(
               padding: const EdgeInsets.symmetric(vertical: 4),
@@ -725,6 +1043,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 children: [
                   ListTile(
                     onTap: () async {
+                      AppHaptics.tap();
                       await _state.fetchLiveWeather();
                       if (!context.mounted) return;
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -739,9 +1058,9 @@ class _SettingsPageState extends State<SettingsPage> {
                       );
                     },
                     leading: _iconBox(Icons.cloud_sync_rounded, kPrimary, kSmartPrimarySoft),
-                    title: Text("Sync Live Weather", style: _tileTitle()),
+                    title: Text(S.t('sync_weather'), style: _tileTitle()),
                     subtitle: Text(
-                      "${_state.locationName} • ${_state.weather.isLive ? 'Live Open-Meteo' : 'Cached'}",
+                      "${S.data(_state.locationName)} • ${_state.weather.isLive ? S.pick('Live Open-Meteo', 'थेट Open-Meteo') : S.t('cached')}",
                       style: _tileSub(),
                     ),
                     trailing: _state.weatherLoading
@@ -751,6 +1070,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   Divider(color: kDivider, height: 1),
                   ListTile(
                     onTap: () async {
+                      AppHaptics.tap();
                       await Clipboard.setData(ClipboardData(text: _state.buildSummaryReport()));
                       if (!context.mounted) return;
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -765,26 +1085,28 @@ class _SettingsPageState extends State<SettingsPage> {
                       );
                     },
                     leading: _iconBox(Icons.ios_share_rounded, kSmartSuccess, kSmartSuccessSoft),
-                    title: Text("Export Orchard Summary", style: _tileTitle()),
-                    subtitle: Text("Copy live weather, tasks & scan report", style: _tileSub()),
+                    title: Text(S.t('export_summary'), style: _tileTitle()),
+                    subtitle: Text(S.pick("Copy live weather, tasks & scan report", "हवामान, कामे आणि स्कॅन अहवाल कॉपी करा"), style: _tileSub()),
                     trailing: Icon(Icons.copy_rounded, size: 18, color: kPrimary),
                   ),
                   Divider(color: kDivider, height: 1),
                   ListTile(
                     onTap: () {
+                      AppHaptics.tap();
                       Navigator.push(
                         context,
                         MaterialPageRoute(builder: (_) => const AboutDeveloperPage()),
                       );
                     },
                     leading: _iconBox(Icons.code_rounded, kPrimary, kSmartPrimarySoft),
-                    title: Text("About Developer", style: _tileTitle()),
-                    subtitle: Text("Onkar Gaikwad • IIT Gandhinagar", style: _tileSub()),
+                    title: Text(S.t('about_dev'), style: _tileTitle()),
+                    subtitle: Text(S.pick("Onkar Gaikwad • IIT Gandhinagar", "ओंकार गायकवाड • IIT गांधीनगर"), style: _tileSub()),
                     trailing: Icon(Icons.chevron_right_rounded, color: kTextSecondary),
                   ),
                   Divider(color: kDivider, height: 1),
                   ListTile(
                     onTap: () async {
+                      AppHaptics.medium();
                       await _state.clearScanHistory();
                       if (!context.mounted) return;
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -799,13 +1121,14 @@ class _SettingsPageState extends State<SettingsPage> {
                       );
                     },
                     leading: _iconBox(Icons.history_rounded, kSmartDanger, kSmartDangerSoft),
-                    title: Text("Clear Scan History", style: _tileTitle()),
-                    subtitle: Text("${_state.scanHistory.length} saved diagnoses", style: _tileSub()),
+                    title: Text(S.t('clear_scans'), style: _tileTitle()),
+                    subtitle: Text("${_state.scanHistory.length} ${S.pick('saved diagnoses', 'जतन निदाने')}", style: _tileSub()),
                     trailing: const Icon(Icons.delete_outline_rounded, color: kSmartDanger),
                   ),
                   Divider(color: kDivider, height: 1),
                   ListTile(
                     onTap: () async {
+                      AppHaptics.medium();
                       await _state.resetDemoData();
                       if (!context.mounted) return;
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -813,21 +1136,21 @@ class _SettingsPageState extends State<SettingsPage> {
                           backgroundColor: kSmartSurface,
                           behavior: SnackBarBehavior.floating,
                           content: Text(
-                            "Schedule & defaults restored",
+                            "Local schedules, notes & logs cleared",
                             style: GoogleFonts.josefinSans(color: kTextPrimary, fontWeight: FontWeight.w600),
                           ),
                         ),
                       );
                     },
-                    leading: _iconBox(Icons.restore_rounded, kPrimary, kSmartPrimarySoft),
-                    title: Text("Reset Default Schedule", style: _tileTitle()),
-                    subtitle: Text("Restore orchard spray & drip plan", style: _tileSub()),
+                    leading: _iconBox(Icons.cleaning_services_rounded, kSmartDanger, kSmartDangerSoft),
+                    title: Text(S.t('clear_local'), style: _tileTitle()),
+                    subtitle: Text(S.pick("Clear local tasks, notes, scans & logs", "स्थानिक कामे, नोंदी, स्कॅन आणि खर्च पुसा"), style: _tileSub()),
                   ),
                   Divider(color: kDivider, height: 1),
                   ListTile(
                     leading: _iconBox(Icons.support_agent_rounded, const Color(0xFFD97706), kSunAmber.withValues(alpha: 0.16)),
-                    title: Text("Agronomist Helpline", style: _tileTitle()),
-                    subtitle: Text("Toll-free orchard support", style: _tileSub()),
+                    title: Text(S.t('helpline'), style: _tileTitle()),
+                    subtitle: Text(S.pick("Toll-free orchard support", "टोल-फ्री बाग मदत केंद्र"), style: _tileSub()),
                     trailing: Text(
                       "1800-ANVX",
                       style: GoogleFonts.josefinSans(
@@ -841,11 +1164,16 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ),
             const SizedBox(height: 20),
+            _sectionLabel(S.pick("Creator & Developer", "निर्माता आणि विकसक")),
+            const SizedBox(height: 8),
+            _buildCreatorCard(context),
+            const SizedBox(height: 20),
             SkeuoCard(
               padding: const EdgeInsets.symmetric(vertical: 4),
               borderRadius: 18,
               child: ListTile(
                 onTap: () async {
+                  AppHaptics.medium();
                   await _state.signOut();
                   if (!context.mounted) return;
                   Navigator.pushAndRemoveUntil(
@@ -855,17 +1183,238 @@ class _SettingsPageState extends State<SettingsPage> {
                   );
                 },
                 leading: _iconBox(Icons.logout_rounded, kSmartDanger, kSmartDangerSoft),
-                title: Text("Sign Out / Switch Account", style: _tileTitle()),
+                title: Text(S.t('sign_out'), style: _tileTitle()),
                 subtitle: Text(
                   _state.isGuest
-                      ? "Currently signed in as Guest"
-                      : (_state.userEmail.isNotEmpty ? _state.userEmail : "Google Account"),
+                      ? S.pick("Currently signed in as Guest", "सध्या अतिथी म्हणून साइन इन")
+                      : (_state.userEmail.isNotEmpty ? _state.userEmail : S.pick("Google Account", "Google खाते")),
                   style: _tileSub(),
                 ),
                 trailing: const Icon(Icons.chevron_right_rounded, color: kSmartDanger),
               ),
             ),
             const SizedBox(height: 30),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCreatorCard(BuildContext context) {
+    return SkeuoCard(
+      padding: const EdgeInsets.all(18),
+      borderRadius: 20,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 58,
+                height: 58,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  gradient: LinearGradient(
+                    colors: [kSmartPrimary, kSmartSecondary, kSmartPurple],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: kSmartPrimary.withValues(alpha: 0.28),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                padding: const EdgeInsets.all(2.5),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Image.asset(
+                    'assets/icons/Onkar_Proff.png',
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Icon(
+                      Icons.person_rounded,
+                      color: kPrimary,
+                      size: 30,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            'Onkar Gaikwad',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.josefinSans(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: kTextPrimary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: kSmartPrimarySoft,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            'IIT Gandhinagar',
+                            style: GoogleFonts.josefinSans(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              color: kPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      S.pick('Developer · AI Student', 'विकसक · AI विद्यार्थी'),
+                      style: GoogleFonts.josefinSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: kTextSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            S.pick(
+              "Hey! I'm Onkar 👋 AI student at IIT Gandhinagar who loves building apps, experimenting with AI, and turning random ideas into actual projects.",
+              "नमस्कार! मी ओंकार 👋 IIT गांधीनगरचा AI विद्यार्थी — नवीन अ‍ॅप्स तयार करणे, AI प्रयोग करणे आणि कल्पनांना प्रत्यक्षात आणणे मला आवडते.",
+            ),
+            style: GoogleFonts.josefinSans(
+              fontSize: 12.5,
+              height: 1.45,
+              color: kTextSecondary,
+            ),
+          ),
+          const SizedBox(height: 14),
+          InkWell(
+            onTap: () {
+              AppHaptics.tap();
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const AboutDeveloperPage()),
+              );
+            },
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+              decoration: BoxDecoration(
+                color: kSmartPrimarySoft,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: kPrimary.withValues(alpha: 0.3)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.badge_outlined, size: 16, color: kPrimary),
+                  const SizedBox(width: 6),
+                  Text(
+                    S.pick('About Developer & Full Story', 'विकसक आणि संपूर्ण माहिती'),
+                    style: GoogleFonts.josefinSans(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: kPrimary,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(Icons.arrow_forward_rounded, size: 14, color: kPrimary),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _buildCreatorLinkBtn(
+                  context: context,
+                  icon: Icons.code_rounded,
+                  label: 'GitHub',
+                  url: 'https://github.com/OnkarGaikwad-astro',
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildCreatorLinkBtn(
+                  context: context,
+                  icon: Icons.language_rounded,
+                  label: 'Portfolio',
+                  url: 'https://astronkar.in',
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildCreatorLinkBtn(
+                  context: context,
+                  icon: Icons.work_outline_rounded,
+                  label: 'LinkedIn',
+                  url: 'https://www.linkedin.com/in/onk4r/',
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCreatorLinkBtn({
+    required BuildContext context,
+    required IconData icon,
+    required String label,
+    required String url,
+  }) {
+    return InkWell(
+      onTap: () async {
+        AppHaptics.tap();
+        final uri = Uri.parse(url);
+        try {
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+        } catch (_) {}
+      },
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        decoration: BoxDecoration(
+          color: kSmartSurface2,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: kSmartBorderSubtle, width: 0.8),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 15, color: kPrimary),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.josefinSans(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: kTextPrimary,
+                ),
+              ),
+            ),
           ],
         ),
       ),

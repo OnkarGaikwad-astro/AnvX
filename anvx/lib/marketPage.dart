@@ -1,5 +1,7 @@
 import 'package:anvx/services/app_state.dart';
+import 'package:anvx/tools/app_strings.dart';
 import 'package:anvx/tools/colorTheme.dart';
+import 'package:anvx/tools/haptics.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -176,7 +178,7 @@ class _MarketPageState extends State<MarketPage> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          "Agmarknet Filters",
+                          S.pick("Agmarknet Filters", "Agmarknet फिल्टर"),
                           style: GoogleFonts.josefinSans(
                             fontSize: 18,
                             fontWeight: FontWeight.w600,
@@ -195,7 +197,7 @@ class _MarketPageState extends State<MarketPage> {
                             });
                           },
                           child: Text(
-                            "Reset",
+                            S.pick("Reset", "रीसेट"),
                             style: GoogleFonts.josefinSans(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
@@ -338,8 +340,8 @@ class _MarketPageState extends State<MarketPage> {
                       },
                       style: GoogleFonts.josefinSans(color: kTextPrimary, fontSize: 13),
                       decoration: InputDecoration(
-                        labelText: "Arrival Date (optional)",
-                        hintText: "Tap to pick date",
+                        labelText: S.pick("Arrival Date (optional)", "आवक तारीख (ऐच्छिक)"),
+                        hintText: S.pick("Tap to pick date", "तारीख निवडण्यासाठी टॅप करा"),
                         labelStyle: GoogleFonts.josefinSans(color: kTextSecondary, fontSize: 12),
                         filled: true,
                         fillColor: kSmartSurface2,
@@ -372,7 +374,7 @@ class _MarketPageState extends State<MarketPage> {
                         padding: const EdgeInsets.symmetric(vertical: 13),
                         child: Center(
                           child: Text(
-                            "Apply Agmarknet Filters",
+                            S.pick("Apply Agmarknet Filters", "फिल्टर लागू करा"),
                             style: GoogleFonts.josefinSans(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
@@ -435,7 +437,7 @@ class _MarketPageState extends State<MarketPage> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            "Mandi Prices",
+                            S.t('market_title'),
                             style: GoogleFonts.josefinSans(
                               fontSize: 19,
                               fontWeight: FontWeight.w600,
@@ -452,7 +454,7 @@ class _MarketPageState extends State<MarketPage> {
                               final dateStr = _state.mandiLastUpdated.isNotEmpty
                                   ? _state.mandiLastUpdated
                                   : '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
-                              return "Date: $dateStr • ${_state.mandiDistrictFilter.isNotEmpty ? _state.mandiDistrictFilter : _state.mandiStateFilter}";
+                              return "${S.pick('Date', 'तारीख')}: $dateStr • ${S.data(_state.mandiDistrictFilter.isNotEmpty ? _state.mandiDistrictFilter : _state.mandiStateFilter)}";
                             }(),
                             style: GoogleFonts.josefinSans(
                               fontSize: 11.5,
@@ -490,7 +492,7 @@ class _MarketPageState extends State<MarketPage> {
                               side: BorderSide(color: kSmartBorderSubtle),
                             ),
                             content: Text(
-                              _state.mandiError ?? "Live Agmarknet prices updated",
+                              _state.mandiError ?? S.pick("Live Agmarknet prices updated", "थेट Agmarknet बाजारभाव अद्ययावत झाले"),
                               style: GoogleFonts.josefinSans(
                                 color: kTextPrimary,
                                 fontWeight: FontWeight.w500,
@@ -531,7 +533,7 @@ class _MarketPageState extends State<MarketPage> {
                                   const SizedBox(width: 8),
                                   Flexible(
                                     child: Text(
-                                      "${featured.commodity} (${featured.variety})",
+                                      "${S.data(featured.commodity)} (${S.data(featured.variety)})",
                                       style: GoogleFonts.josefinSans(
                                         fontSize: 15,
                                         fontWeight: FontWeight.w600,
@@ -553,7 +555,7 @@ class _MarketPageState extends State<MarketPage> {
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
-                                "${featured.market} APMC",
+                                "${S.data(featured.market)} ${S.data('APMC')}",
                                 style: GoogleFonts.josefinSans(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w600,
@@ -579,7 +581,7 @@ class _MarketPageState extends State<MarketPage> {
                               ),
                             ),
                             Text(
-                              _state.showQuintalPrice ? " / Qtl" : " / kg",
+                              _state.showQuintalPrice ? S.pick(" / Qtl", " / क्विंटल") : S.pick(" / kg", " / किलो"),
                               style: GoogleFonts.josefinSans(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w400,
@@ -594,7 +596,7 @@ class _MarketPageState extends State<MarketPage> {
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
-                                featured.isLive ? "GOV.IN LIVE" : featured.arrivalDate,
+                                featured.isLive ? S.data("GOV.IN LIVE") : featured.arrivalDate,
                                 style: GoogleFonts.josefinSans(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w600,
@@ -606,7 +608,7 @@ class _MarketPageState extends State<MarketPage> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          "Min ${_state.formatRate(featured.minPerKg)}  •  Max ${_state.formatRate(featured.maxPerKg)}  •  ${featured.district.isNotEmpty ? featured.district : featured.state}",
+                          "${S.pick('Min', 'किमान')} ${_state.formatRate(featured.minPerKg)}  •  ${S.pick('Max', 'कमाल')} ${_state.formatRate(featured.maxPerKg)}  •  ${S.data(featured.district.isNotEmpty ? featured.district : featured.state)}",
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.josefinSans(
@@ -630,6 +632,7 @@ class _MarketPageState extends State<MarketPage> {
                       final isSelected = _selectedCategoryIndex == index;
                       return GestureDetector(
                         onTap: () {
+                          AppHaptics.select();
                           setState(() => _selectedCategoryIndex = index);
                           if (_state.autoRefreshMandi) {
                             final cat = _categories[index];
@@ -650,7 +653,7 @@ class _MarketPageState extends State<MarketPage> {
                             ),
                           ),
                           child: Text(
-                            _categories[index],
+                            S.data(_categories[index]),
                             style: GoogleFonts.josefinSans(
                               fontSize: 12,
                               fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
@@ -671,7 +674,7 @@ class _MarketPageState extends State<MarketPage> {
                     padding: const EdgeInsets.symmetric(vertical: 28),
                     child: Center(
                       child: Text(
-                        "No mandi records for $selectedCategory",
+                        S.pick("No mandi records for ${S.data(selectedCategory)}", "${S.data(selectedCategory)} साठी बाजारभाव नोंदी नाहीत"),
                         style: GoogleFonts.josefinSans(
                           fontSize: 13,
                           fontWeight: FontWeight.w400,
@@ -717,7 +720,7 @@ class _MarketPageState extends State<MarketPage> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    "${item.commodity} (${item.variety})",
+                                    "${S.data(item.commodity)} (${S.data(item.variety)})",
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: GoogleFonts.josefinSans(
@@ -728,7 +731,7 @@ class _MarketPageState extends State<MarketPage> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    "${item.market}${item.district.isNotEmpty ? ', ${item.district}' : ''}",
+                                    "${S.data(item.market)}${item.district.isNotEmpty ? ', ${S.data(item.district)}' : ''}",
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: GoogleFonts.josefinSans(
@@ -754,7 +757,7 @@ class _MarketPageState extends State<MarketPage> {
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  "₹${item.minPerKg}-${item.maxPerKg}/kg",
+                                  "₹${item.minPerKg}-${item.maxPerKg}/${S.pick('kg', 'किलो')}",
                                   style: GoogleFonts.josefinSans(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w500,

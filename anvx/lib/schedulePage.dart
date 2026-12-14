@@ -1,5 +1,7 @@
 import 'package:anvx/services/app_state.dart';
+import 'package:anvx/tools/app_strings.dart';
 import 'package:anvx/tools/colorTheme.dart';
+import 'package:anvx/tools/haptics.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -94,7 +96,7 @@ class _SchedulePageState extends State<SchedulePage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    "Schedule Farm Task",
+                    S.pick("Schedule Farm Task", "शेत काम वेळापत्रक"),
                     style: GoogleFonts.josefinSans(
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
@@ -106,7 +108,7 @@ class _SchedulePageState extends State<SchedulePage> {
                     controller: titleController,
                     style: GoogleFonts.josefinSans(color: kTextPrimary, fontWeight: FontWeight.w500),
                     decoration: InputDecoration(
-                      hintText: "Task Name (e.g. Zinc Spray)",
+                      hintText: S.pick("Task Name (e.g. Zinc Spray)", "कामाचे नाव (उदा. झिंक फवारणी)"),
                       hintStyle: GoogleFonts.josefinSans(color: kTextHint),
                       filled: true,
                       fillColor: kSmartSurface2,
@@ -121,7 +123,7 @@ class _SchedulePageState extends State<SchedulePage> {
                     controller: descController,
                     style: GoogleFonts.josefinSans(color: kTextPrimary, fontWeight: FontWeight.w500),
                     decoration: InputDecoration(
-                      hintText: "Notes / Block (optional)",
+                      hintText: S.pick("Notes / Block (optional)", "टीप / प्लॉट (ऐच्छिक)"),
                       hintStyle: GoogleFonts.josefinSans(color: kTextHint),
                       filled: true,
                       fillColor: kSmartSurface2,
@@ -225,7 +227,7 @@ class _SchedulePageState extends State<SchedulePage> {
                       color: kPrimary,
                       child: Center(
                         child: Text(
-                          "Save Task",
+                          S.pick("Save Task", "काम जतन करा"),
                           style: GoogleFonts.josefinSans(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white),
                         ),
                       ),
@@ -249,10 +251,41 @@ class _SchedulePageState extends State<SchedulePage> {
     final totalCount = dayTasks.length;
     final progress = totalCount > 0 ? (completedCount / totalCount) : 0.0;
 
+    final canPop = Navigator.canPop(context);
+
     return Scaffold(
       backgroundColor: kBackground,
+      appBar: canPop
+          ? AppBar(
+              backgroundColor: kSmartSurface.withValues(alpha: 0.9),
+              elevation: 0,
+              scrolledUnderElevation: 0,
+              shape: Border(
+                bottom: BorderSide(color: kSmartBorderSubtle, width: 0.8),
+              ),
+              leading: IconButton(
+                icon: Icon(Icons.arrow_back_ios_new_rounded, size: 19, color: kTextPrimary),
+                onPressed: () {
+                  AppHaptics.tap();
+                  Navigator.pop(context);
+                },
+              ),
+              title: Text(
+                S.t('farm_schedule'),
+                style: GoogleFonts.josefinSans(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  color: kTextPrimary,
+                ),
+              ),
+              centerTitle: true,
+            )
+          : null,
       floatingActionButton: FloatingActionButton(
-        onPressed: _showAddSheet,
+        onPressed: () {
+          AppHaptics.tap();
+          _showAddSheet();
+        },
         backgroundColor: kPrimary,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -285,7 +318,7 @@ class _SchedulePageState extends State<SchedulePage> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            "Farm Schedule",
+                            S.t('farm_schedule'),
                             style: GoogleFonts.josefinSans(
                               fontSize: 19,
                               fontWeight: FontWeight.w600,
@@ -337,7 +370,7 @@ class _SchedulePageState extends State<SchedulePage> {
                         children: [
                           Expanded(
                             child: Text(
-                              "Day Progress",
+                              S.pick("Day Progress", "दिवसाची प्रगती"),
                               style: GoogleFonts.josefinSans(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w600,
@@ -387,7 +420,7 @@ class _SchedulePageState extends State<SchedulePage> {
                     padding: const EdgeInsets.all(32.0),
                     child: Center(
                       child: Text(
-                        "No tasks scheduled for this date",
+                        S.pick("No tasks scheduled for this date", "या तारखेसाठी कोणतेही काम नाही"),
                         style: GoogleFonts.josefinSans(
                           color: kTextSecondary,
                           fontWeight: FontWeight.w500,
@@ -423,7 +456,10 @@ class _SchedulePageState extends State<SchedulePage> {
                           padding: const EdgeInsets.all(16),
                           borderRadius: 16,
                           color: isDone ? kSmartSurface2.withValues(alpha: 0.65) : null,
-                          onTap: () => _state.toggleTask(activeKey, index),
+                          onTap: () {
+                            AppHaptics.select();
+                            _state.toggleTask(activeKey, index);
+                          },
                           child: Row(
                           children: [
                             // SmartSpend Checkbox
@@ -543,9 +579,12 @@ class _SchedulePageState extends State<SchedulePage> {
               ),
               const Spacer(),
               InkWell(
-                onTap: () => setState(() {
-                  _selectedDate = DateTime(year, month - 1, 1);
-                }),
+                onTap: () {
+                  AppHaptics.select();
+                  setState(() {
+                    _selectedDate = DateTime(year, month - 1, 1);
+                  });
+                },
                 borderRadius: BorderRadius.circular(8),
                 child: Padding(
                   padding: const EdgeInsets.all(4),
@@ -554,9 +593,12 @@ class _SchedulePageState extends State<SchedulePage> {
               ),
               const SizedBox(width: 4),
               InkWell(
-                onTap: () => setState(() {
-                  _selectedDate = DateTime(year, month + 1, 1);
-                }),
+                onTap: () {
+                  AppHaptics.select();
+                  setState(() {
+                    _selectedDate = DateTime(year, month + 1, 1);
+                  });
+                },
                 borderRadius: BorderRadius.circular(8),
                 child: Padding(
                   padding: const EdgeInsets.all(4),
@@ -604,7 +646,10 @@ class _SchedulePageState extends State<SchedulePage> {
               final hasTasks = (_state.schedules[key] ?? []).isNotEmpty;
 
               return GestureDetector(
-                onTap: () => setState(() => _selectedDate = d),
+                onTap: () {
+                  AppHaptics.select();
+                  setState(() => _selectedDate = d);
+                },
                 child: Container(
                   decoration: BoxDecoration(
                     color: isSelected ? kSmartPrimary : Colors.transparent,

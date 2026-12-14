@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:anvx/tools/app_secrets.dart';
 import 'package:http/http.dart' as http;
 
 class ForumReply {
@@ -7,6 +8,7 @@ class ForumReply {
   final String authorName;
   final String authorLocation;
   final String body;
+  final String imageUrl;
   final DateTime createdAt;
 
   const ForumReply({
@@ -15,6 +17,7 @@ class ForumReply {
     required this.authorName,
     required this.authorLocation,
     required this.body,
+    this.imageUrl = '',
     required this.createdAt,
   });
 
@@ -25,6 +28,7 @@ class ForumReply {
       authorName: (json['author_name'] ?? 'Farmer').toString(),
       authorLocation: (json['author_location'] ?? '').toString(),
       body: (json['body'] ?? '').toString(),
+      imageUrl: (json['image_url'] ?? '').toString(),
       createdAt: DateTime.tryParse((json['created_at'] ?? '').toString()) ?? DateTime.now(),
     );
   }
@@ -35,6 +39,7 @@ class ForumReply {
         'author_name': authorName,
         'author_location': authorLocation,
         'body': body,
+        if (imageUrl.isNotEmpty) 'image_url': imageUrl,
         'created_at': createdAt.toIso8601String(),
       };
 }
@@ -46,6 +51,7 @@ class ForumPost {
   final String category;
   final String title;
   final String body;
+  final String imageUrl;
   final int replyCount;
   final DateTime createdAt;
   final List<ForumReply> replies;
@@ -57,6 +63,7 @@ class ForumPost {
     required this.category,
     required this.title,
     required this.body,
+    this.imageUrl = '',
     required this.replyCount,
     required this.createdAt,
     this.replies = const [],
@@ -73,6 +80,7 @@ class ForumPost {
       category: category,
       title: title,
       body: body,
+      imageUrl: imageUrl,
       replyCount: replyCount ?? this.replyCount,
       createdAt: createdAt,
       replies: replies ?? this.replies,
@@ -91,6 +99,7 @@ class ForumPost {
       category: (json['category'] ?? 'General').toString(),
       title: (json['title'] ?? '').toString(),
       body: (json['body'] ?? '').toString(),
+      imageUrl: (json['image_url'] ?? '').toString(),
       replyCount: (json['reply_count'] as num?)?.toInt() ?? parsedReplies.length,
       createdAt: DateTime.tryParse((json['created_at'] ?? '').toString()) ?? DateTime.now(),
       replies: parsedReplies,
@@ -105,6 +114,7 @@ class ForumPost {
       'category': category,
       'title': title,
       'body': body,
+      if (imageUrl.isNotEmpty) 'image_url': imageUrl,
       'reply_count': replyCount,
       'created_at': createdAt.toIso8601String(),
     };
@@ -133,12 +143,9 @@ class SupabaseAuthSession {
 
 /// Lightweight Supabase Auth & PostgREST client for AnvX user profiles and community forum threads.
 class SupabaseService {
-  static const String defaultUrl = 'https://yqywvwdrixiaswrgnqly.supabase.co';
-  static const String defaultAnonKey = 'sb_publishable_G8erJdwknGltQi7cXzBAbA_uFMzjQAy';
-  static const String defaultGoogleWebClientId = String.fromEnvironment(
-    'GOOGLE_WEB_CLIENT_ID',
-    defaultValue: '1004893281100-qbukqa3tjpggvih355rktn20p9n454tm.apps.googleusercontent.com',
-  );
+  static String get defaultUrl => AppSecrets.supabaseUrl;
+  static String get defaultAnonKey => AppSecrets.supabaseAnonKey;
+  static String get defaultGoogleWebClientId => AppSecrets.googleWebClientId;
 
   String url;
   String anonKey;
@@ -146,11 +153,13 @@ class SupabaseService {
   String googleWebClientId;
 
   SupabaseService({
-    this.url = defaultUrl,
-    this.anonKey = defaultAnonKey,
+    String? url,
+    String? anonKey,
     this.accessToken = '',
-    this.googleWebClientId = defaultGoogleWebClientId,
-  });
+    String? googleWebClientId,
+  })  : url = url ?? defaultUrl,
+        anonKey = anonKey ?? defaultAnonKey,
+        googleWebClientId = googleWebClientId ?? defaultGoogleWebClientId;
 
   bool get isConfigured =>
       url.trim().isNotEmpty &&
@@ -298,6 +307,31 @@ class SupabaseService {
     );
   }
 
+  Future<SupabaseAuthSession> refreshSession(String refreshToken) async {
+    final uri = Uri.parse('$_authBase/token?grant_type=refresh_token');
+    final resp = await http
+        .post(
+          uri,
+          headers: _headers(useUserToken: false),
+          body: jsonEncode({'refresh_token': refreshToken.trim()}),
+        )
+        .timeout(const Duration(seconds: 10));
+    final body = jsonDecode(resp.body) as Map<String, dynamic>;
+    if (resp.statusCode >= 400) {
+      throw Exception(body['error_description'] ?? body['msg'] ?? 'Session refresh failed');
+    }
+    final user = body['user'] as Map<String, dynamic>? ?? {};
+    final meta = user['user_metadata'] as Map<String, dynamic>? ?? {};
+    final fullName = (meta['full_name'] ?? meta['name'] ?? meta['farmer_name'] ?? '').toString();
+    return SupabaseAuthSession(
+      userId: (user['id'] ?? '').toString(),
+      email: (user['email'] ?? '').toString(),
+      accessToken: (body['access_token'] ?? '').toString(),
+      refreshToken: (body['refresh_token'] ?? refreshToken).toString(),
+      farmerName: fullName,
+    );
+  }
+
   Future<void> signOut() async {
     if (!hasSession) return;
     try {
@@ -315,6 +349,8 @@ class SupabaseService {
     required String cropVariety,
     required double acreage,
     required String email,
+    String? soilType,
+    List<String>? orchards,
   }) async {
     if (!isConfigured || !hasSession) return;
     final uri = Uri.parse('$_restBase/profiles');
@@ -327,6 +363,8 @@ class SupabaseService {
       'crop_variety': cropVariety,
       'acreage': acreage,
       'email': email,
+      'soil_type': ?soilType,
+      'orchards': ?orchards,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     };
     final resp = await http
@@ -341,6 +379,60 @@ class SupabaseService {
         .timeout(const Duration(seconds: 10));
     if (resp.statusCode >= 400) {
       throw Exception('Supabase profile sync failed (${resp.statusCode})');
+    }
+  }
+
+  Future<Map<String, dynamic>?> fetchProfile(String userId) async {
+    if (!isConfigured || !hasSession || userId.isEmpty) return null;
+    final uri = Uri.parse(
+      '$_restBase/profiles?id=eq.${Uri.encodeComponent(userId)}&select=*&limit=1',
+    );
+    final resp = await http.get(uri, headers: _headers()).timeout(const Duration(seconds: 10));
+    if (resp.statusCode >= 400) return null;
+    final list = jsonDecode(resp.body) as List<dynamic>;
+    if (list.isEmpty) return null;
+    return Map<String, dynamic>.from(list.first as Map);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchYieldExpenseLogs(String userId) async {
+    if (!isConfigured || !hasSession || userId.isEmpty) return [];
+    final uri = Uri.parse(
+      '$_restBase/yield_expense_logs?user_id=eq.${Uri.encodeComponent(userId)}&select=*&order=logged_at.desc',
+    );
+    final resp = await http.get(uri, headers: _headers()).timeout(const Duration(seconds: 10));
+    if (resp.statusCode >= 400) {
+      throw Exception('Supabase fetchYieldExpenseLogs failed (${resp.statusCode})');
+    }
+    final list = jsonDecode(resp.body) as List<dynamic>;
+    return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  Future<void> upsertYieldExpenseLog(Map<String, dynamic> payload) async {
+    if (!isConfigured || !hasSession) return;
+    final uri = Uri.parse('$_restBase/yield_expense_logs');
+    final resp = await http
+        .post(
+          uri,
+          headers: {
+            ..._headers(),
+            'Prefer': 'resolution=merge-duplicates,return=minimal',
+          },
+          body: jsonEncode(payload),
+        )
+        .timeout(const Duration(seconds: 10));
+    if (resp.statusCode >= 400) {
+      throw Exception('Supabase upsertYieldExpenseLog failed (${resp.statusCode})');
+    }
+  }
+
+  Future<void> deleteYieldExpenseLog(String id) async {
+    if (!isConfigured || !hasSession) return;
+    final uri = Uri.parse(
+      '$_restBase/yield_expense_logs?id=eq.${Uri.encodeComponent(id)}',
+    );
+    final resp = await http.delete(uri, headers: _headers()).timeout(const Duration(seconds: 10));
+    if (resp.statusCode >= 400) {
+      throw Exception('Supabase deleteYieldExpenseLog failed (${resp.statusCode})');
     }
   }
 

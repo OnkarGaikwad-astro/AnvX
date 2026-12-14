@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'package:anvx/services/app_state.dart';
+import 'package:anvx/tools/app_secrets.dart';
+import 'package:anvx/tools/app_strings.dart';
 import 'package:anvx/tools/colorTheme.dart';
+import 'package:anvx/tools/haptics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -49,10 +52,7 @@ class AnvXAIAssistantSheet extends StatefulWidget {
 
 class _AnvXAIAssistantSheetState extends State<AnvXAIAssistantSheet> {
   static const String _geminiModel = 'gemini-2.5-flash';
-  static const String _geminiApiKey = String.fromEnvironment(
-    'GEMINI_API_KEY',
-    defaultValue: '',
-  );
+  static String get _geminiApiKey => AppSecrets.geminiApiKey;
 
   final AppState _state = AppState.instance;
   final TextEditingController _textController = TextEditingController();
@@ -63,16 +63,16 @@ class _AnvXAIAssistantSheetState extends State<AnvXAIAssistantSheet> {
     {
       'role': 'ai',
       'content':
-          'Hi there! I am AnvX AI, your orchard assistant. Ask anything about blight risk, spray windows, mandi prices, drip irrigation, or today\'s tasks!',
+          'Hi! I am AnvX AI. I can check blight risk, mandi rates & tasks — and I can also log expenses/yield, post to the community forum, add notes/tasks, or update your settings!',
     },
   ];
 
   final List<String> _quickPrompts = [
     'Check today\'s blight risk',
-    'Best spray window?',
+    'Log expense 1500 for fertilizer',
     'Nearby mandi rates',
-    'Drip irrigation advice',
-    'Today\'s orchard tasks',
+    'Enable dark mode',
+    'Post spray tip to forum',
   ];
 
   @override
@@ -92,7 +92,7 @@ class _AnvXAIAssistantSheetState extends State<AnvXAIAssistantSheet> {
     });
     _scrollToBottom();
 
-    String reply = _buildInsight(clean);
+    String reply = await _handleLocalCommandOrInsight(clean);
     try {
       if (_geminiApiKey.isNotEmpty) {
         final w = _state.weather;
@@ -100,12 +100,24 @@ class _AnvXAIAssistantSheetState extends State<AnvXAIAssistantSheet> {
             ? '${_state.mandiPrices.first.commodity} at ${_state.mandiPrices.first.market}: ₹${_state.mandiPrices.first.modalPerKg}/kg'
             : 'No mandi data';
         final sysPrompt =
-            'You are AnvX AI, an expert agronomist assistant for Indian orchard farmers. '
+            'You are AnvX AI, an expert agronomist & app-control assistant for Indian orchard farmers. '
             'Farmer: ${_state.farmerName}, Orchard: ${_state.orchardName} (${_state.acreage} acres), '
-            'Primary Crop: ${_state.cropVariety}, Irrigation: ${_state.irrigationType}, Soil: ${_state.soilType}, '
-            'Location: ${_state.locationName}. '
+            'Orchards/Plots: ${_state.orchards.join(", ")}, '
+            'Primary Crop: ${_state.cropVariety}, Soil: ${_state.soilType}, Location: ${_state.locationName}. '
             'Live Weather: ${w.tempC.toStringAsFixed(1)}°C, ${w.condition}, Humidity ${w.humidity}%, Wind ${w.windKmh.toStringAsFixed(0)} km/h, Rain ${w.rainChance}%. '
-            'Top Mandi Rate: $topMandi. Keep answers concise, practical, and friendly.';
+            'Top Mandi Rate: $topMandi. '
+            'Yield/Expenses: ${_state.totalYieldKg.round()} kg yield, ₹${_state.totalRevenueInr.round()} revenue, ₹${_state.totalExpensesInr.round()} expenses. '
+            'Settings: darkMode=${_state.isDarkMode}, marathi=${_state.isMarathi}, alerts=${_state.alertsEnabled}, fahrenheit=${_state.useFahrenheit}, hectares=${_state.useHectares}, quintal=${_state.showQuintalPrice}. '
+            'If the user asks you to perform an action, append one or more action blocks at the end of your reply using exact format [[ACTION:{...}]]: '
+            '1) {"action":"add_expense","title":"...","amount":1500,"category":"Fertilizer|Spray & Pest|Labor|Irrigation|Other","sector":"Full Orchard"} '
+            '2) {"action":"add_yield","title":"...","amount":50000,"kg":400,"category":"Grade A","sector":"Sector A"} '
+            '3) {"action":"post_forum","title":"...","body":"...","category":"Pests & Disease|Mandi & Prices|General"} '
+            '4) {"action":"add_task","title":"...","desc":"...","time":"08:00 AM"} '
+            '5) {"action":"add_note","text":"...","pinned":true,"category":"General"} '
+            '6) {"action":"add_orchard","name":"..."} '
+            '7) {"action":"update_setting","key":"darkMode|marathi|alerts|fahrenheit|hectares|quintal","value":true} '
+            '8) {"action":"update_profile","farmerName":"...","orchardName":"...","cropVariety":"...","acreage":5.0} '
+            'Respond in ${_state.isMarathi ? "Marathi (मराठी)" : "English"}. Keep answers concise, practical, and friendly.';
 
         final contents = _messages.map((m) => {
               'role': m['role'] == 'ai' ? 'model' : 'user',
@@ -124,7 +136,7 @@ class _AnvXAIAssistantSheetState extends State<AnvXAIAssistantSheet> {
                   'parts': [{'text': sysPrompt}],
                 },
                 'contents': contents,
-                'generationConfig': {'temperature': 0.6, 'maxOutputTokens': 600},
+                'generationConfig': {'temperature': 0.5, 'maxOutputTokens': 700},
               }),
             )
             .timeout(const Duration(seconds: 15));
@@ -135,12 +147,14 @@ class _AnvXAIAssistantSheetState extends State<AnvXAIAssistantSheet> {
           if (candidates.isNotEmpty) {
             final parts = (candidates.first['content']?['parts'] as List<dynamic>?) ?? const [];
             final aiText = parts.map((p) => (p['text'] ?? '').toString()).join().trim();
-            if (aiText.isNotEmpty) reply = aiText;
+            if (aiText.isNotEmpty) {
+              reply = await _processActionBlocks(aiText);
+            }
           }
         }
       }
     } catch (_) {
-      // Fallback to local grounded insight
+      // Fallback to local grounded insight/command
     }
 
     if (!mounted) return;
@@ -163,8 +177,189 @@ class _AnvXAIAssistantSheetState extends State<AnvXAIAssistantSheet> {
     });
   }
 
-  String _buildInsight(String topic) {
+  Future<String> _processActionBlocks(String text) async {
+    final regex = RegExp(r'\[\[ACTION:(\{.*?\})\]\]', dotAll: true);
+    final matches = regex.allMatches(text).toList();
+    for (final m in matches) {
+      try {
+        final map = jsonDecode(m.group(1)!) as Map<String, dynamic>;
+        await _executeAiAction(map);
+      } catch (_) {}
+    }
+    final cleaned = text.replaceAll(regex, '').trim();
+    return cleaned.isEmpty ? 'Done! I updated that for you.' : cleaned;
+  }
+
+  Future<void> _executeAiAction(Map<String, dynamic> map) async {
+    final action = (map['action'] ?? '').toString();
+    AppHaptics.heavy();
+    switch (action) {
+      case 'add_expense':
+        await _state.addYieldExpenseEntry(
+          type: YieldExpenseType.expense,
+          title: (map['title'] ?? 'Orchard Expense').toString(),
+          category: (map['category'] ?? 'Other').toString(),
+          amountInr: (map['amount'] as num?)?.toDouble() ?? 0.0,
+          sector: (map['sector'] ?? _state.orchards.first).toString(),
+          note: (map['note'] ?? 'Added by AnvX AI').toString(),
+        );
+        break;
+      case 'add_yield':
+        await _state.addYieldExpenseEntry(
+          type: YieldExpenseType.harvest,
+          title: (map['title'] ?? 'Harvest Yield').toString(),
+          category: (map['category'] ?? 'Grade A').toString(),
+          amountInr: (map['amount'] as num?)?.toDouble() ?? 0.0,
+          quantityKg: (map['kg'] as num?)?.toDouble() ?? 0.0,
+          sector: (map['sector'] ?? _state.orchards.first).toString(),
+          note: (map['note'] ?? 'Added by AnvX AI').toString(),
+        );
+        break;
+      case 'post_forum':
+        await _state.createForumPost(
+          category: (map['category'] ?? 'General').toString(),
+          title: (map['title'] ?? 'Orchard Update').toString(),
+          body: (map['body'] ?? '').toString(),
+        );
+        break;
+      case 'add_task':
+        await _state.addTask(
+          _state.todayDayKey,
+          (map['title'] ?? 'Orchard Task').toString(),
+          (map['desc'] ?? 'Scheduled by AnvX AI').toString(),
+          (map['time'] ?? '08:00 AM').toString(),
+        );
+        break;
+      case 'add_note':
+        await _state.addNote(
+          (map['text'] ?? '').toString(),
+          isPinned: map['pinned'] as bool? ?? true,
+          category: (map['category'] ?? 'General').toString(),
+        );
+        break;
+      case 'add_orchard':
+        await _state.addOrchard((map['name'] ?? '').toString());
+        break;
+      case 'update_setting':
+        final key = (map['key'] ?? '').toString();
+        final val = map['value'] == true;
+        if (key == 'darkMode') await _state.toggleDarkMode(val);
+        if (key == 'marathi' && _state.isMarathi != val) await _state.toggleLanguage();
+        if (key == 'alerts') await _state.toggleAlerts(val);
+        if (key == 'fahrenheit') await _state.toggleTemperatureUnit(val);
+        if (key == 'hectares') await _state.toggleAreaUnit(val);
+        if (key == 'quintal') await _state.togglePriceUnit(val);
+        break;
+      case 'update_profile':
+        await _state.updateProfile(
+          farmerName: map['farmerName'] as String?,
+          orchardName: map['orchardName'] as String?,
+          cropVariety: map['cropVariety'] as String?,
+          acreage: (map['acreage'] as num?)?.toDouble(),
+        );
+        break;
+    }
+  }
+
+  Future<String> _handleLocalCommandOrInsight(String topic) async {
     final q = topic.toLowerCase();
+
+    // 1. Settings commands
+    if (q.contains('dark mode') || q.contains('dark theme')) {
+      final enable = !q.contains('off') && !q.contains('disable') && !q.contains('light');
+      await _state.toggleDarkMode(enable);
+      AppHaptics.select();
+      return "Updated Dark Mode: ${enable ? 'Enabled' : 'Disabled'} in Settings.";
+    }
+    if (q.contains('marathi') || q.contains('english')) {
+      final wantMarathi = q.contains('marathi');
+      if (_state.isMarathi != wantMarathi) await _state.toggleLanguage();
+      AppHaptics.select();
+      return "Language switched to ${wantMarathi ? 'Marathi (मराठी)' : 'English'}.";
+    }
+    if (q.contains('alert')) {
+      final enable = !q.contains('off') && !q.contains('disable');
+      await _state.toggleAlerts(enable);
+      AppHaptics.select();
+      return "Orchard Alerts ${enable ? 'enabled' : 'disabled'} in Settings.";
+    }
+
+    // 2. Add Orchard Plot
+    if ((q.contains('add orchard') || q.contains('add plot')) && topic.length > 12) {
+      final name = topic.replaceAll(RegExp(r'^(add orchard|add plot)\s*', caseSensitive: false), '').trim();
+      if (name.isNotEmpty) {
+        await _state.addOrchard(name);
+        AppHaptics.heavy();
+        return "Added '$name' to your Orchards & Plots in Settings!";
+      }
+    }
+
+    // 3. Log Expense / Yield
+    if (q.contains('expense') || q.contains('spent') || (q.contains('log') && !q.contains('yield'))) {
+      final numMatch = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(topic);
+      if (numMatch != null) {
+        final amount = double.tryParse(numMatch.group(1)!) ?? 0;
+        if (amount > 0) {
+          final cat = q.contains('fertilizer') || q.contains('npk')
+              ? 'Fertilizer'
+              : q.contains('spray') || q.contains('pest')
+                  ? 'Spray & Pest'
+                  : q.contains('labor') || q.contains('worker')
+                      ? 'Labor'
+                      : 'Other';
+          final cleanTitle = topic
+              .replaceAll(RegExp(r'\b(add|log|expense|spent|for|rs|inr|₹)\b', caseSensitive: false), '')
+              .replaceAll(numMatch.group(1)!, '')
+              .trim();
+          final title = cleanTitle.isNotEmpty ? cleanTitle : '$cat Expense';
+          await _state.addYieldExpenseEntry(
+            type: YieldExpenseType.expense,
+            title: title,
+            category: cat,
+            amountInr: amount,
+            sector: _state.orchards.first,
+            note: 'Logged via AnvX AI',
+          );
+          AppHaptics.heavy();
+          return "Logged expense: '$title' (₹${amount.round()}) under $cat.";
+        }
+      }
+    }
+
+    // 4. Post to Community Forum
+    if (q.contains('forum') || q.contains('community')) {
+      final body = topic
+          .replaceAll(RegExp(r'^(post|send|ask|message)\s*(to|on|in)?\s*(the)?\s*(community|forum)\s*:?\s*', caseSensitive: false), '')
+          .trim();
+      final msg = body.isNotEmpty ? body : 'Sharing an orchard update from ${_state.orchardName} (${_state.locationName}).';
+      await _state.createForumPost(
+        category: q.contains('spray') || q.contains('blight') ? 'Pests & Disease' : 'General',
+        title: msg.length > 52 ? '${msg.substring(0, 52)}...' : msg,
+        body: msg,
+      );
+      AppHaptics.heavy();
+      return "Posted your message to the Community Forum!";
+    }
+
+    // 5. Add Note / Task
+    if (q.startsWith('add note') || q.startsWith('note:')) {
+      final txt = topic.replaceAll(RegExp(r'^(add note|note:)\s*', caseSensitive: false), '').trim();
+      if (txt.isNotEmpty) {
+        await _state.addNote(txt, isPinned: true);
+        AppHaptics.heavy();
+        return "Saved pinned orchard note: '$txt'.";
+      }
+    }
+    if (q.startsWith('add task') || q.startsWith('schedule ')) {
+      final txt = topic.replaceAll(RegExp(r'^(add task|schedule)\s*', caseSensitive: false), '').trim();
+      if (txt.isNotEmpty) {
+        await _state.addTask(_state.todayDayKey, txt, 'Added via AnvX AI', '08:00 AM');
+        AppHaptics.heavy();
+        return "Added '$txt' to today's schedule.";
+      }
+    }
+
+    // 6. Standard grounded insights
     final w = _state.weather;
     if (q.contains('blight') || q.contains('disease')) {
       final risk = w.humidity >= 70 || w.rainChance >= 50 ? 'Moderate-High' : 'Low';
@@ -183,16 +378,13 @@ class _AnvXAIAssistantSheetState extends State<AnvXAIAssistantSheet> {
       final top = _state.mandiPrices.first;
       return "Top nearby rate: ${top.commodity} at ${top.market} is ₹${top.modalPerKg}/kg (₹${top.modalPricePerQtl.round()}/Qtl).";
     }
-    if (q.contains('drip') || q.contains('water') || q.contains('irrigat')) {
-      return "Drip Status: Sector A is ${_state.sectorAActive ? 'Active' : 'Standby'}, Sector B is ${_state.sectorBActive ? 'Active' : 'Standby'}. At ${w.tempC.toStringAsFixed(1)}°C and ${w.humidity}% RH, pulse irrigation in early morning avoids moisture stress.";
-    }
     if (q.contains('task') || q.contains('schedule') || q.contains('today')) {
       final todayKey = AppState.weekDays[DateTime.now().weekday - 1];
       final tasks = _state.schedules[todayKey] ?? const [];
       final pending = tasks.where((t) => t['done'] != true).length;
       return "Schedule ($todayKey): $pending of ${tasks.length} orchard tasks remaining today for ${_state.orchardName}.";
     }
-    return "Orchard Pulse for ${_state.orchardName} (${_state.locationName}): ${w.tempC.toStringAsFixed(1)}°C • ${w.condition} • Humidity ${w.humidity}%. Ask about blight, spray, mandi, drip, or tasks!";
+    return "Orchard Pulse for ${_state.orchardName} (${_state.locationName}): ${w.tempC.toStringAsFixed(1)}°C • ${w.condition} • Humidity ${w.humidity}%. Try 'Log expense 1500 for fertilizer', 'Enable dark mode', or 'Post to forum ...'!";
   }
 
   @override
@@ -426,7 +618,7 @@ class _AnvXAIAssistantSheetState extends State<AnvXAIAssistantSheet> {
                     style: GoogleFonts.josefinSans(color: kTextPrimary, fontSize: 14),
                     onSubmitted: _sendMessage,
                     decoration: InputDecoration(
-                      hintText: 'Ask AnvX AI...',
+                      hintText: S.t('ask_anything'),
                       hintStyle: GoogleFonts.josefinSans(color: kTextHint, fontSize: 13),
                       filled: true,
                       fillColor: kSmartSurface2,

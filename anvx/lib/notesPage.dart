@@ -1,5 +1,7 @@
 import 'package:anvx/services/app_state.dart';
+import 'package:anvx/tools/app_strings.dart';
 import 'package:anvx/tools/colorTheme.dart';
+import 'package:anvx/tools/haptics.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -93,7 +95,7 @@ class _NotesPageState extends State<NotesPage> {
                       fontWeight: FontWeight.w400,
                     ),
                     decoration: InputDecoration(
-                      hintText: "Write spray dosage, buyer rate, drip note...",
+                      hintText: S.pick("Write spray dosage, buyer rate, or orchard note...", "फवारणी प्रमाण, बाजारभाव किंवा बागेची नोंद लिहा..."),
                       hintStyle: GoogleFonts.josefinSans(color: kTextHint, fontSize: 13),
                       filled: true,
                       fillColor: kSmartSurface2,
@@ -119,7 +121,10 @@ class _NotesPageState extends State<NotesPage> {
                     children: _categories.map((cat) {
                       final active = cat == selectedCategory;
                       return GestureDetector(
-                        onTap: () => setModalState(() => selectedCategory = cat),
+                        onTap: () {
+                          AppHaptics.select();
+                          setModalState(() => selectedCategory = cat);
+                        },
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                           decoration: BoxDecoration(
@@ -147,7 +152,10 @@ class _NotesPageState extends State<NotesPage> {
                       Checkbox(
                         value: isPinned,
                         activeColor: kSmartPrimary,
-                        onChanged: (v) => setModalState(() => isPinned = v ?? true),
+                        onChanged: (v) {
+                          AppHaptics.select();
+                          setModalState(() => isPinned = v ?? true);
+                        },
                       ),
                       Text(
                         "Pin as Important",
@@ -251,7 +259,7 @@ class _NotesPageState extends State<NotesPage> {
           ),
         ),
         title: Text(
-          "Orchard Notes",
+          S.t('orchard_notes'),
           style: GoogleFonts.josefinSans(
             fontSize: 18,
             fontWeight: FontWeight.w600,
@@ -260,7 +268,10 @@ class _NotesPageState extends State<NotesPage> {
         ),
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () => _openNoteEditor(),
+        onPressed: () {
+          AppHaptics.tap();
+          _openNoteEditor();
+        },
         backgroundColor: kSmartPrimary,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -277,7 +288,7 @@ class _NotesPageState extends State<NotesPage> {
               onChanged: (_) => setState(() {}),
               style: GoogleFonts.josefinSans(color: kTextPrimary, fontSize: 13),
               decoration: InputDecoration(
-                hintText: "Search notes...",
+                hintText: S.pick("Search notes...", "नोंदी शोधा..."),
                 hintStyle: GoogleFonts.josefinSans(color: kTextHint, fontSize: 13),
                 prefixIcon: Icon(Icons.search_rounded, size: 19, color: kTextSecondary),
                 filled: true,
@@ -301,7 +312,10 @@ class _NotesPageState extends State<NotesPage> {
                 children: _filters.map((f) {
                   final selected = f == _selectedFilter;
                   return GestureDetector(
-                    onTap: () => setState(() => _selectedFilter = f),
+                    onTap: () {
+                      AppHaptics.select();
+                      setState(() => _selectedFilter = f);
+                    },
                     child: Container(
                       margin: const EdgeInsets.only(right: 8),
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -330,7 +344,7 @@ class _NotesPageState extends State<NotesPage> {
               child: filtered.isEmpty
                   ? Center(
                       child: Text(
-                        "No notes match your filter.",
+                        S.pick("No notes match your filter.", "कोणतीही नोंद सापडली नाही."),
                         style: GoogleFonts.josefinSans(
                           fontSize: 13,
                           fontWeight: FontWeight.w400,
@@ -341,13 +355,16 @@ class _NotesPageState extends State<NotesPage> {
                   : ListView.separated(
                       physics: const BouncingScrollPhysics(),
                       itemCount: filtered.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
                       itemBuilder: (context, index) {
                         final note = filtered[index];
                         return Dismissible(
                           key: ValueKey(note.id),
                           direction: DismissDirection.endToStart,
-                          onDismissed: (_) => _state.deleteNote(note.id),
+                          onDismissed: (_) {
+                            AppHaptics.medium();
+                            _state.deleteNote(note.id);
+                          },
                           background: Container(
                             alignment: Alignment.centerRight,
                             padding: const EdgeInsets.only(right: 20),
@@ -367,7 +384,10 @@ class _NotesPageState extends State<NotesPage> {
                                 Row(
                                   children: [
                                     GestureDetector(
-                                      onTap: () => _state.toggleNotePin(note.id),
+                                      onTap: () {
+                                        AppHaptics.select();
+                                        _state.toggleNotePin(note.id);
+                                      },
                                       child: Icon(
                                         note.isPinned ? Icons.star_rounded : Icons.star_outline_rounded,
                                         size: 18,

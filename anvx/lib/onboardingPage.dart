@@ -1,6 +1,7 @@
 import 'package:anvx/rootpage.dart';
 import 'package:anvx/services/app_state.dart';
 import 'package:anvx/tools/colorTheme.dart';
+import 'package:anvx/tools/haptics.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -240,7 +241,10 @@ class _FarmOnboardingPageState extends State<FarmOnboardingPage> {
                       children: _irrigations.map((irr) {
                         final selected = _selectedIrrigation == irr;
                         return GestureDetector(
-                          onTap: () => setState(() => _selectedIrrigation = irr),
+                          onTap: () {
+                            AppHaptics.select();
+                            setState(() => _selectedIrrigation = irr);
+                          },
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                             decoration: BoxDecoration(
@@ -278,7 +282,10 @@ class _FarmOnboardingPageState extends State<FarmOnboardingPage> {
                       children: _soils.map((soil) {
                         final selected = _selectedSoil == soil;
                         return GestureDetector(
-                          onTap: () => setState(() => _selectedSoil = soil),
+                          onTap: () {
+                            AppHaptics.select();
+                            setState(() => _selectedSoil = soil);
+                          },
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                             decoration: BoxDecoration(

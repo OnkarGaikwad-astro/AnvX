@@ -3,7 +3,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:anvx/services/app_state.dart';
+import 'package:anvx/tools/app_secrets.dart';
+import 'package:anvx/tools/app_strings.dart';
 import 'package:anvx/tools/colorTheme.dart';
+import 'package:anvx/tools/haptics.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
@@ -18,7 +21,7 @@ class Scanfruitpage extends StatefulWidget {
 }
 
 class _ScanfruitpageState extends State<Scanfruitpage> {
-  static const String _diseaseApiUrl = 'https://agroxapi.vercel.app/predict';
+  static String get _diseaseApiUrl => AppSecrets.diseaseApiUrl;
 
   final AppState _state = AppState.instance;
   int _selectedSampleIndex = 0;
@@ -265,8 +268,10 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
       _triggerScan(sourceLabel: _lastScanSource);
     } catch (_) {
       if (!mounted) return;
-      setState(() => _isAnalyzing = false);
-      _triggerScan(sourceLabel: "Sample");
+      setState(() {
+        _isAnalyzing = false;
+        _apiError = "Could not analyze image. Please try again.";
+      });
     }
   }
 
@@ -405,7 +410,7 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
                         color: kSmartPrimarySoft,
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      child: const Icon(Icons.support_agent_rounded, color: kSmartPrimary, size: 24),
+                      child: Icon(Icons.support_agent_rounded, color: kSmartPrimary, size: 24),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -590,7 +595,7 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
                 ),
               ),
               title: Text(
-                "Crop Diagnosis",
+                S.t('crop_diagnosis'),
                 style: GoogleFonts.josefinSans(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
@@ -610,31 +615,60 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (!canPop) ...[
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
+                  Row(
                     children: [
-                      Text(
-                        "Crop Diagnosis",
-                        style: GoogleFonts.josefinSans(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w600,
-                          color: kTextPrimary,
-                          letterSpacing: -0.3,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              S.t('crop_diagnosis'),
+                              style: GoogleFonts.josefinSans(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                                color: kTextPrimary,
+                                letterSpacing: -0.3,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              S.pick("Capture or upload a pomegranate fruit photo", "डाळिंब फळाचा फोटो काढा किंवा अपलोड करा"),
+                              style: GoogleFonts.josefinSans(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w400,
+                                color: kTextSecondary,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        "Capture or upload a pomegranate fruit photo",
-                        style: GoogleFonts.josefinSans(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w400,
-                          color: kTextSecondary,
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: kSmartSuccessSoft,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: kSmartSuccess.withValues(alpha: 0.35)),
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.auto_awesome_rounded, size: 13, color: kSmartSuccess),
+                            const SizedBox(width: 4),
+                            Text(
+                              S.pick("AI Ready", "AI तयार"),
+                              style: GoogleFonts.josefinSans(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: kSmartSuccess,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -646,10 +680,17 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
                   padding: EdgeInsets.zero,
                   borderRadius: 18,
                   child: Container(
-                    height: 220,
+                    height: 230,
                     width: double.infinity,
                     decoration: BoxDecoration(
-                      color: kSmartSurface2,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          kSmartSurface2,
+                          kSmartPrimarySoft.withValues(alpha: 0.35),
+                        ],
+                      ),
                       borderRadius: BorderRadius.circular(17),
                     ),
                     child: ClipRRect(
@@ -659,9 +700,53 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
                         children: [
                           if (_pickedImageBytes != null)
                             Positioned.fill(
-                              child: Image.memory(
-                                _pickedImageBytes!,
-                                fit: BoxFit.cover,
+                              child: GestureDetector(
+                                onTap: () {
+                                  AppHaptics.tap();
+                                  showDialog<void>(
+                                    context: context,
+                                    barrierColor: Colors.black.withValues(alpha: 0.9),
+                                    builder: (dCtx) => Dialog(
+                                      backgroundColor: Colors.transparent,
+                                      insetPadding: const EdgeInsets.all(12),
+                                      child: Stack(
+                                        alignment: Alignment.center,
+                                        children: [
+                                          InteractiveViewer(
+                                            minScale: 0.8,
+                                            maxScale: 4.0,
+                                            child: ClipRRect(
+                                              borderRadius: BorderRadius.circular(14),
+                                              child: Image.memory(
+                                                _pickedImageBytes!,
+                                                fit: BoxFit.contain,
+                                              ),
+                                            ),
+                                          ),
+                                          Positioned(
+                                            top: 8,
+                                            right: 8,
+                                            child: IconButton.filled(
+                                              style: IconButton.styleFrom(
+                                                backgroundColor: Colors.black.withValues(alpha: 0.65),
+                                                foregroundColor: Colors.white,
+                                              ),
+                                              onPressed: () {
+                                                AppHaptics.tap();
+                                                Navigator.pop(dCtx);
+                                              },
+                                              icon: const Icon(Icons.close_rounded),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
+                                child: Image.memory(
+                                  _pickedImageBytes!,
+                                  fit: BoxFit.cover,
+                                ),
                               ),
                             )
                           else
@@ -680,7 +765,7 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
                                         color: kSmartPrimary.withValues(alpha: 0.25),
                                       ),
                                     ),
-                                    child: const Icon(
+                                    child: Icon(
                                       Icons.add_a_photo_rounded,
                                       size: 26,
                                       color: kSmartPrimary,
@@ -688,7 +773,7 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
                                   ),
                                   const SizedBox(height: 12),
                                   Text(
-                                    "No Photo Selected",
+                                    S.pick("No Photo Selected", "कोणताही फोटो निवडलेला नाही"),
                                     style: GoogleFonts.josefinSans(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w700,
@@ -697,12 +782,29 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    "Tap Camera or Gallery below to scan a fruit photo",
+                                    S.pick("Tap Camera or Gallery below to scan a fruit photo", "फळ तपासण्यासाठी खालील कॅमेरा किंवा गॅलरी दाबा"),
                                     textAlign: TextAlign.center,
                                     style: GoogleFonts.josefinSans(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w500,
                                       color: kTextSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: kSmartSurface.withValues(alpha: 0.8),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: kSmartBorderSubtle),
+                                    ),
+                                    child: Text(
+                                      S.pick("Natural daylight • Close-up of fruit", "नैसर्गिक उजेड • फळाचा जवळून फोटो"),
+                                      style: GoogleFonts.josefinSans(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: kTextSecondary,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -715,6 +817,7 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
                               right: 10,
                               child: GestureDetector(
                                 onTap: () {
+                                  AppHaptics.tap();
                                   setState(() {
                                     _pickedImageBytes = null;
                                     _showReport = false;
@@ -787,7 +890,7 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
                           const SizedBox(width: 8),
                           Flexible(
                             child: Text(
-                              _isAnalyzing ? "Analyzing..." : "Camera Scan",
+                              _isAnalyzing ? S.pick("Analyzing...", "तपासणी सुरू आहे...") : S.t('camera_scan'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.josefinSans(
@@ -840,7 +943,7 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
                                     const SizedBox(width: 6),
                                     Flexible(
                                       child: Text(
-                                        currentCase['severity'] as String,
+                                        S.scan(currentCase['severity'] as String),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: GoogleFonts.josefinSans(
@@ -854,7 +957,7 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  currentCase['status'] as String,
+                                  S.scan(currentCase['status'] as String),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: GoogleFonts.josefinSans(
@@ -878,7 +981,7 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
                               ),
                             ),
                             child: Text(
-                              "${(_liveConfidence ?? currentCase['confidence']).toString()}% Match",
+                              "${(_liveConfidence ?? currentCase['confidence']).toString()}% ${S.pick('Match', 'जुळणी')}",
                               style: GoogleFonts.josefinSans(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
@@ -902,8 +1005,8 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
                             Expanded(
                               child: Text(
                                 _isLiveApiResult
-                                    ? "Live AI Diagnosis: ${_livePredictedClass ?? ''}"
-                                    : (_apiError ?? ''),
+                                    ? "${S.pick('Live AI Diagnosis', 'थेट AI निदान')}: ${S.scan(_livePredictedClass ?? '')}"
+                                    : S.pick(_apiError ?? '', 'ऑफलाइन तपासणी — स्थानिक विश्लेषण'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: GoogleFonts.josefinSans(
@@ -932,7 +1035,7 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
                                 border: Border.all(color: kSmartBorderSubtle),
                               ),
                               child: Text(
-                                "${e.key}: $pct%",
+                                "${S.scan(e.key)}: $pct%",
                                 style: GoogleFonts.josefinSans(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
@@ -949,11 +1052,11 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
                       // 3 High-Tech Agronomy Metric Badges
                       Row(
                         children: [
-                          _buildMetricBadge("Damage Area", currentCase['damageArea'] as String, Icons.pie_chart_outline_rounded),
+                          _buildMetricBadge(S.pick("Damage Area", "नुकसान क्षेत्र"), currentCase['damageArea'] as String, Icons.pie_chart_outline_rounded),
                           const SizedBox(width: 8),
-                          _buildMetricBadge("Spread Risk", currentCase['spreadRisk'] as String, Icons.coronavirus_outlined),
+                          _buildMetricBadge(S.pick("Spread Risk", "प्रसार धोका"), S.scan(currentCase['spreadRisk'] as String), Icons.coronavirus_outlined),
                           const SizedBox(width: 8),
-                          _buildMetricBadge("Harvest Impact", currentCase['yieldImpact'] as String, Icons.trending_down_rounded),
+                          _buildMetricBadge(S.pick("Harvest Impact", "उत्पन्नावर परिणाम"), S.scan(currentCase['yieldImpact'] as String), Icons.trending_down_rounded),
                         ],
                       ),
 
@@ -968,7 +1071,7 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
-                              "Pathology & Symptoms",
+                              S.pick("Pathology & Symptoms", "लक्षणे आणि तपासणी"),
                               style: GoogleFonts.josefinSans(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
@@ -980,7 +1083,7 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        currentCase['symptoms'] as String,
+                        S.scan(currentCase['symptoms'] as String),
                         style: GoogleFonts.josefinSans(
                           fontSize: 13.5,
                           color: kTextPrimary,
@@ -998,7 +1101,7 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
-                              "Prescribed Spray Remedy",
+                              S.pick("Prescribed Spray Remedy", "शिफारस केलेली फवारणी उपाययोजना"),
                               style: GoogleFonts.josefinSans(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
@@ -1020,7 +1123,7 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              currentCase['treatment'] as String,
+                              S.scan(currentCase['treatment'] as String),
                               style: GoogleFonts.josefinSans(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w700,
@@ -1034,7 +1137,7 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    "Pre-Harvest Interval (PHI): ${currentCase['phi']}",
+                                    "${S.pick('Pre-Harvest Interval (PHI)', 'काढणीपूर्वीचा कालावधी (PHI)')}: ${S.scan(currentCase['phi'] as String)}",
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: GoogleFonts.josefinSans(
@@ -1052,7 +1155,7 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
                                     borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: Text(
-                                    "Organic Option",
+                                    S.pick("Organic Option", "सेंद्रिय पर्याय"),
                                     style: GoogleFonts.josefinSans(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w700,
@@ -1083,7 +1186,7 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
                                   const SizedBox(width: 6),
                                   Flexible(
                                     child: Text(
-                                      "Consult Agronomist",
+                                      S.pick("Consult Agronomist", "कृषी तज्ज्ञ सल्ला"),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: GoogleFonts.josefinSans(
@@ -1107,7 +1210,7 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
                                     behavior: SnackBarBehavior.floating,
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                     content: Text(
-                                      "Prescription PDF saved to Downloads folder",
+                                      S.pick("Prescription PDF saved to Downloads folder", "औषधोपचार PDF Downloads फोल्डरमध्ये जतन केले"),
                                       style: GoogleFonts.josefinSans(color: kTextPrimary, fontWeight: FontWeight.bold),
                                     ),
                                   ),
@@ -1123,7 +1226,7 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
                                   const SizedBox(width: 6),
                                   Flexible(
                                     child: Text(
-                                      "Save PDF",
+                                      S.pick("Save PDF", "PDF जतन करा"),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: GoogleFonts.josefinSans(
@@ -1146,7 +1249,7 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
               if (_state.scanHistory.isNotEmpty) ...[
                 const SizedBox(height: 20),
                 Text(
-                  "Recent Scans",
+                  S.pick("Recent Scans", "अलीकडील स्कॅन"),
                   style: GoogleFonts.josefinSans(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
@@ -1174,7 +1277,7 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  rec.title,
+                                  S.scan(rec.title),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: GoogleFonts.josefinSans(
@@ -1184,7 +1287,7 @@ class _ScanfruitpageState extends State<Scanfruitpage> {
                                   ),
                                 ),
                                 Text(
-                                  "${rec.source} • ${rec.severity}",
+                                  "${S.data(rec.source)} • ${S.scan(rec.severity)}",
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: GoogleFonts.josefinSans(
